@@ -1,6 +1,7 @@
 /**
  * Author: Maifee Ul Asad <maifeeulasad@gmail.com>
  * Co-Author: Claude Sonnet 4.6 <noreply@anthropic.com>
+ * Co-Author: Claude Opus 4.8 <noreply@anthropic.com>
  *
  * "Delete (cascade)" context menu item for Certificate resources.
  *
@@ -8,12 +9,15 @@
  * Secret too. cert-manager does NOT garbage-collect the Secret on Certificate
  * deletion unless --enable-certificate-owner-ref is set on the controller.
  *
+ * Every refused step is reported: see runCertificateCascadeDelete.
+ *
  * Ref: https://cert-manager.io/docs/usage/certificate/#cleaning-up-after-a-deleted-certificate
  */
 
 import { type Common, Renderer } from "@freelensapp/extensions";
 import { Certificate } from "../../common/api";
 import { getCertSpec } from "../../common/api/accessors";
+import { runCertificateCascadeDelete } from "./certificate-delete-cascade";
 
 import type { CertificateStore } from "../../common/api";
 
@@ -21,7 +25,7 @@ type Props = Common.Types.KubeObjectMenuItemProps<Certificate>;
 
 export function CertificateDeleteCascadeMenuItem({ object: cert, toolbar }: Props) {
   function handleDeleteCascade() {
-    const ns = cert.getNs();
+    const ns = cert.getNs() ?? "";
     const name = cert.getName();
     const secretName = getCertSpec(cert).secretName;
 
@@ -30,24 +34,25 @@ export function CertificateDeleteCascadeMenuItem({ object: cert, toolbar }: Prop
         ? `Delete Certificate "${name}" in namespace "${ns}" and its managed Secret "${secretName}"?`
         : `Delete Certificate "${name}" in namespace "${ns}"?`,
       labelOk: "Delete",
-      ok: async () => {
-        try {
-          const certApi = (Certificate.getStore() as CertificateStore).api;
-          await certApi.delete({ name, namespace: ns });
-
-          if (secretName) {
-            const secretApi = Renderer.K8sApi.apiManager.getApiByKind(
-              "Secret",
-              "v1",
-            ) as unknown as Renderer.K8sApi.KubeApi<Renderer.K8sApi.KubeObject>;
-            if (secretApi) {
-              await secretApi.delete({ name: secretName, namespace: ns });
-            }
-          }
-        } catch (err) {
-          console.error(`[cert-manager] cascade delete failed for ${ns}/${name}:`, err);
-        }
-      },
+      ok: () =>
+        runCertificateCascadeDelete(
+          { namespace: ns, name, secretName },
+          {
+            deleteCertificate: async () => {
+              await (Certificate.getStore() as CertificateStore).api.delete({ name, namespace: ns });
+            },
+            deleteSecretResponse: () => {
+              const cluster = Renderer.Catalog.getActiveCluster();
+              if (!cluster) throw new Error("No active cluster");
+              return Renderer.K8sApi.KubeJsonApi.forCluster(cluster.id).getResponse(
+                `/api/v1/namespaces/${ns}/secrets/${secretName}`,
+                undefined,
+                { method: "DELETE" },
+              );
+            },
+            notifyError: (message) => Renderer.Component.Notifications.error(message),
+          },
+        ),
     });
   }
 
