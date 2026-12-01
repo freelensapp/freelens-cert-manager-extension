@@ -69,10 +69,6 @@ const sanitizedExtensionId = extensionName.replace("@", "").replace("/", "--");
 // namespaced kind renders the namespace filter.
 const namespacePageId = "cert-manager-certificates";
 
-// The title and the input label of the extension's `appPreferences` entry.
-const preferencesTitle = "Cert Manager";
-const preferencesInputLabel = "Show expired certificates";
-
 const viewTimeout = { timeout: 60 * 1000 };
 
 const ansiEscapePattern = /\u001b\[[0-9;]*m/g;
@@ -523,24 +519,6 @@ export async function installExtension({ window }: AppSession, { reinstall = fal
   // `engines.freelens`.
   await enabled.waitFor(viewTimeout);
   await dismissNotifications(window);
-}
-
-/**
- * Opens the extension's tab in the "Extensions" tab group of the preferences,
- * and waits for the title and the input label of the extension's block. The
- * entry sets no `showInPreferencesTab`, so it is on the page of that tab
- * (`registrator-for-preference-items.injectable.tsx` in Freelens). It does not
- * change the preference.
- */
-export async function openExtensionPreferences({ window }: AppSession) {
-  await navigate(window, `/preferences/extension/${sanitizedExtensionId}`);
-
-  const page = window.locator(
-    `[data-preference-page-test="preference-item-for-extension-${sanitizedExtensionId}-page"]`,
-  );
-
-  await page.getByText(preferencesTitle, { exact: true }).first().waitFor(viewTimeout);
-  await page.getByText(preferencesInputLabel, { exact: true }).waitFor(viewTimeout);
 }
 
 /**
