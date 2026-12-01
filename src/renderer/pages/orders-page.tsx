@@ -1,6 +1,7 @@
 /**
  * Author: Maifee Ul Asad <maifeeulasad@gmail.com>
  * Co-Author: Claude Sonnet 4.6 <noreply@anthropic.com>
+ * Co-Author: Claude Opus 4.8 <noreply@anthropic.com>
  */
 
 import { Renderer } from "@freelensapp/extensions";
@@ -8,6 +9,7 @@ import { observer } from "mobx-react";
 import { Order, type OrderApi } from "../../common/api";
 import { acmeStateLabel, getOrderSpec, getOrderStatus } from "../../common/api/accessors";
 import { YamlEditorDialogHost } from "../components/yaml-editor-dialog-host";
+import { orderSearch, orderSort } from "./list-filters";
 import { NotInstalled } from "./not-installed";
 
 export const OrdersPage = observer(function OrdersPage() {
@@ -25,12 +27,14 @@ export const OrdersPage = observer(function OrdersPage() {
         isConfigurable
         tableId="cert-manager-orders"
         className="OrdersPage"
+        searchFilters={[(order) => [...order.getSearchFields(), ...orderSearch(order)]]}
+        sortingCallbacks={orderSort}
         renderTableHeader={[
-          { title: "Name", className: "name" },
-          { title: "Namespace", className: "namespace" },
-          { title: "State", className: "state" },
-          { title: "Issuer", className: "issuer" },
-          { title: "DNS Names", className: "dns" },
+          { title: "Name", className: "name", id: "name", sortBy: "name", resizable: true },
+          { title: "Namespace", className: "namespace", id: "namespace", sortBy: "namespace", resizable: true },
+          { title: "State", className: "state", id: "state", sortBy: "state", resizable: true },
+          { title: "Issuer", className: "issuer", id: "issuer", sortBy: "issuer", resizable: true },
+          { title: "DNS Names", className: "dns", id: "dns", sortBy: "dns", resizable: true },
         ]}
         renderTableContents={(order) => {
           const spec = getOrderSpec(order);
