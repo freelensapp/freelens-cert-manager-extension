@@ -74,17 +74,45 @@ function MonacoEditor({ value, onChange }: MonacoEditorProps) {
   });
 }
 
+interface MenuItemProps {
+  onClick?: () => void;
+  children?: React.ReactNode;
+}
+
+function MenuItem({ onClick, children }: MenuItemProps) {
+  return React.createElement("button", { type: "button", className: "MenuItem", onClick }, children);
+}
+
+interface IconProps {
+  title?: string;
+}
+
+function Icon({ title }: IconProps) {
+  return React.createElement("span", { className: "Icon" }, title);
+}
+
+/** Captures the body posted to SelfSubjectAccessReview; tests set its result. */
+export const kubeJsonApiPost = vi.fn();
+
 export const Renderer = {
   Component: {
     Dialog,
+    Icon,
+    MenuItem,
     MonacoEditor,
     KubeObjectListLayout,
+  },
+  Catalog: {
+    getActiveCluster: () => ({ id: "test-cluster" }),
   },
   K8sApi: {
     KubeObject: LensExtensionKubeObject,
     LensExtensionKubeObject,
     KubeApi: class KubeApi {},
     KubeObjectStore: class KubeObjectStore {},
+    KubeJsonApi: {
+      forCluster: () => ({ post: kubeJsonApiPost }),
+    },
   },
 };
 

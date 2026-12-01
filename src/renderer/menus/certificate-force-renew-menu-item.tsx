@@ -2,6 +2,7 @@
  * Author: Maifee Ul Asad <maifeeulasad@gmail.com>
  * Co-Author: Claude Sonnet 4.6 <noreply@anthropic.com>
  * Co-Author: GitHub Copilot <copilot@github.com>
+ * Co-Author: Claude Opus 4.8 <noreply@anthropic.com>
  *
  * "Force Renew" context menu item for Certificate resources.
  *
@@ -13,12 +14,18 @@
  */
 
 import { type Common, Renderer } from "@freelensapp/extensions";
+import { useAccessReview } from "../hooks/use-access-review";
+import { forceRenewReview } from "./access-reviews";
 
 import type { Certificate } from "../../common/api";
 
 type Props = Common.Types.KubeObjectMenuItemProps<Certificate>;
 
 export function CertificateForceRenewMenuItem({ object: cert, toolbar }: Props) {
+  const decision = useAccessReview(forceRenewReview(cert));
+
+  if (decision === "denied") return null;
+
   function handleForceRenew() {
     const ns = cert.getNs();
     const name = cert.getName();

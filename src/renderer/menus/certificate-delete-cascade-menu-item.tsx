@@ -17,6 +17,8 @@
 import { type Common, Renderer } from "@freelensapp/extensions";
 import { Certificate } from "../../common/api";
 import { getCertSpec } from "../../common/api/accessors";
+import { useAccessReview } from "../hooks/use-access-review";
+import { certificateDeleteReview } from "./access-reviews";
 import { runCertificateCascadeDelete } from "./certificate-delete-cascade";
 
 import type { CertificateStore } from "../../common/api";
@@ -24,6 +26,10 @@ import type { CertificateStore } from "../../common/api";
 type Props = Common.Types.KubeObjectMenuItemProps<Certificate>;
 
 export function CertificateDeleteCascadeMenuItem({ object: cert, toolbar }: Props) {
+  const decision = useAccessReview(certificateDeleteReview(cert));
+
+  if (decision === "denied") return null;
+
   function handleDeleteCascade() {
     const ns = cert.getNs() ?? "";
     const name = cert.getName();

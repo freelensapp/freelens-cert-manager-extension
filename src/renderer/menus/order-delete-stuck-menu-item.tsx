@@ -12,16 +12,20 @@
 import { type Common, Renderer } from "@freelensapp/extensions";
 import { Order } from "../../common/api";
 import { acmeStateLabel, getOrderStatus } from "../../common/api/accessors";
+import { useAccessReview } from "../hooks/use-access-review";
+import { orderDeleteReview } from "./access-reviews";
 
 import type { OrderStore } from "../../common/api";
 
 type Props = Common.Types.KubeObjectMenuItemProps<Order>;
 
 export function OrderDeleteStuckMenuItem({ object: order, toolbar }: Props) {
+  // The hook runs before the early return, so the order of hooks never changes.
+  const decision = useAccessReview(orderDeleteReview(order));
   const state = getOrderStatus(order).state;
   const isStuck = state && state !== "valid" && state !== "ready";
 
-  if (!isStuck) return null;
+  if (!isStuck || decision === "denied") return null;
 
   function handleDelete() {
     const ns = order.getNs();

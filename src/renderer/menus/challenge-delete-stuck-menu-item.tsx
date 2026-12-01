@@ -1,6 +1,7 @@
 /**
  * Author: Maifee Ul Asad <maifeeulasad@gmail.com>
  * Co-Author: Claude Sonnet 4.6 <noreply@anthropic.com>
+ * Co-Author: Claude Opus 4.8 <noreply@anthropic.com>
  *
  * "Delete (stuck)" menu item for ACME Challenges.
  * Challenges can get stuck when the ACME solver cannot present the challenge
@@ -11,16 +12,20 @@
 import { type Common, Renderer } from "@freelensapp/extensions";
 import { Challenge } from "../../common/api";
 import { acmeStateLabel, getChallengeStatus } from "../../common/api/accessors";
+import { useAccessReview } from "../hooks/use-access-review";
+import { challengeDeleteReview } from "./access-reviews";
 
 import type { ChallengeStore } from "../../common/api";
 
 type Props = Common.Types.KubeObjectMenuItemProps<Challenge>;
 
 export function ChallengeDeleteStuckMenuItem({ object: challenge, toolbar }: Props) {
+  // The hook runs before the early return, so the order of hooks never changes.
+  const decision = useAccessReview(challengeDeleteReview(challenge));
   const state = getChallengeStatus(challenge).state;
   const isStuck = state && state !== "valid";
 
-  if (!isStuck) return null;
+  if (!isStuck || decision === "denied") return null;
 
   function handleDelete() {
     const ns = challenge.getNs();

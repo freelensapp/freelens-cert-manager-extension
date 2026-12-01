@@ -2,6 +2,7 @@
  * Author: Maifee Ul Asad <maifeeulasad@gmail.com>
  * Co-Author: Claude Sonnet 4.6 <noreply@anthropic.com>
  * Co-Author: GitHub Copilot <copilot@github.com>
+ * Co-Author: Claude Opus 4.8 <noreply@anthropic.com>
  *
  * "Approve" menu item for CertificateRequests.
  * PUTs the status subresource with an "Approved" condition (status=True).
@@ -12,15 +13,20 @@
 
 import { type Common, Renderer } from "@freelensapp/extensions";
 import { isCertReqApproved, isCertReqDenied } from "../../common/api/accessors";
+import { useAccessReview } from "../hooks/use-access-review";
+import { approveSignerReviews } from "./access-reviews";
 
 import type { CertificateRequest } from "../../common/api";
 
 type Props = Common.Types.KubeObjectMenuItemProps<CertificateRequest>;
 
 export function CertificateRequestApproveMenuItem({ object: cr, toolbar }: Props) {
+  // The hook runs before the early return: a request that is decided while its
+  // menu is open must not change the order of hooks and crash the view.
+  const decision = useAccessReview(approveSignerReviews(cr));
   const alreadyDecided = isCertReqApproved(cr) || isCertReqDenied(cr);
 
-  if (alreadyDecided) return null;
+  if (alreadyDecided || decision === "denied") return null;
 
   function handleApprove() {
     const ns = cr.getNs();

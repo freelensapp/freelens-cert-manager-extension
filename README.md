@@ -69,7 +69,12 @@ the Secret it names, for the X.509 data, and list the Ingresses of its
 namespace. Without those permissions the two sections stay empty, and the rest
 of the panel works.
 
-The actions below write to the cluster, and each needs its own permission:
+The actions below write to the cluster, and each needs its own permission. An
+action the current user is not allowed to do is hidden: its menu item and
+drawer icon do not show, and the + of ClusterIssuers is absent. While the check
+is loading, or if it cannot be made, the action stays visible. The namespaced +
+(Certificates, CertificateRequests, Issuers) always shows, because its dialog
+picks the namespace.
 
 | Action           | Permission                                                                             |
 | ---------------- | -------------------------------------------------------------------------------------- |
