@@ -1,6 +1,7 @@
 /**
  * Author: Maifee Ul Asad <maifeeulasad@gmail.com>
  * Co-Author: Claude Sonnet 4.6 <noreply@anthropic.com>
+ * Co-Author: Claude Opus 4.8 <noreply@anthropic.com>
  *
  * "Delete (stuck)" menu item for ACME Orders.
  * Orders can get stuck in a non-valid state when ACME challenge validation
@@ -34,7 +35,9 @@ export function OrderDeleteStuckMenuItem({ object: order, toolbar }: Props) {
           const api = (Order.getStore() as OrderStore).api;
           await api.delete({ name, namespace: ns });
         } catch (err) {
-          console.error(`[cert-manager] delete Order failed for ${ns}/${name}:`, err);
+          Renderer.Component.Notifications.error(
+            `Failed to delete Order "${ns}/${name}": ${err instanceof Error ? err.message : String(err)}`,
+          );
         }
       },
     });
