@@ -61,9 +61,23 @@ function Dialog({ isOpen, children }: DialogProps) {
   return isOpen ? React.createElement("div", null, children) : null;
 }
 
+interface MonacoEditorProps {
+  value?: string;
+  onChange?: (value: string) => void;
+}
+
+function MonacoEditor({ value, onChange }: MonacoEditorProps) {
+  return React.createElement("textarea", {
+    className: "MonacoEditor",
+    value: value ?? "",
+    onChange: (e: React.ChangeEvent<HTMLTextAreaElement>) => onChange?.(e.target.value),
+  });
+}
+
 export const Renderer = {
   Component: {
     Dialog,
+    MonacoEditor,
     KubeObjectListLayout,
   },
   K8sApi: {

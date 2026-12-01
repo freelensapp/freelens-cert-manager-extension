@@ -1,10 +1,11 @@
 /**
  * Author: Maifee Ul Asad <maifeeulasad@gmail.com>
  * Co-Author: Claude Sonnet 4.6 <noreply@anthropic.com>
+ * Co-Author: Claude Opus 4.8 <noreply@anthropic.com>
  */
 
 import { Renderer } from "@freelensapp/extensions";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 
 interface Props {
   isOpen: boolean;
@@ -18,6 +19,16 @@ interface Props {
 export function YamlEditorDialog({ isOpen, title, value, onChange, onClose, onSave }: Props) {
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  // One dialog instance is reused for every object (the host keeps it mounted),
+  // so clear a failed Save's error when it opens for the next object; otherwise
+  // the next Edit YAML or + shows the previous object's error.
+  useEffect(() => {
+    if (isOpen) {
+      setError(null);
+      setSaving(false);
+    }
+  }, [isOpen]);
 
   async function handleSave() {
     setSaving(true);
