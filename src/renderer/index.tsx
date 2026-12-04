@@ -11,7 +11,6 @@ import { Certificate, CertificateRequest, Challenge, ClusterIssuer, Issuer, Orde
 type DetailsComponent = Renderer.LensExtension["kubeObjectDetailItems"][number]["components"]["Details"];
 type MenuItemComponent = Renderer.LensExtension["kubeObjectMenuItems"][number]["components"]["MenuItem"];
 
-import { CertManagerPreferencesStore } from "../common/store";
 import { ErrorBoundary } from "./components/error-boundary";
 import {
   IconCertificate,
@@ -46,13 +45,8 @@ import { ChallengesPage } from "./pages/challenges-page";
 import { ClusterIssuersPage } from "./pages/cluster-issuers-page";
 import { IssuersPage } from "./pages/issuers-page";
 import { OrdersPage } from "./pages/orders-page";
-import { CertManagerPreferenceHint, CertManagerPreferenceInput } from "./preferences/cert-manager-preference";
 
 export default class CertManagerRenderer extends Renderer.LensExtension {
-  async onActivate() {
-    CertManagerPreferencesStore.getInstanceOrCreate().loadExtension(this);
-  }
-
   customResources = [Certificate, CertificateRequest, Issuer, ClusterIssuer, Order, Challenge];
 
   kubeObjectDetailItems: Renderer.LensExtension["kubeObjectDetailItems"] = [
@@ -165,16 +159,6 @@ export default class CertManagerRenderer extends Renderer.LensExtension {
             <ChallengesPage />
           </ErrorBoundary>
         ),
-      },
-    },
-  ];
-
-  appPreferences = [
-    {
-      title: "Cert Manager",
-      components: {
-        Input: () => <CertManagerPreferenceInput />,
-        Hint: () => <CertManagerPreferenceHint />,
       },
     },
   ];

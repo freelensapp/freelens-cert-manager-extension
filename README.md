@@ -18,11 +18,13 @@ TLS certificates in a Kubernetes cluster.
 
 The extension lives in the cluster sidebar under **Cert Manager**:
 **Certificates**, **Issuers**, **ClusterIssuers**, **CertificateRequests**,
-**Orders** and **Challenges**. The Certificates page sums up the health of the
-certificates and shows how much of its validity each one has left. The details
-read the issued certificate from its Secret and link the objects of an issuance
-to each other, and the menus ask for a new issuance, approve or deny a request,
-delete what is stuck, and edit an object as YAML.
+**Orders** and **Challenges**. Every list can be searched and sorted and its
+columns hidden. The Certificates page sums up the health of the certificates
+and shows how much of its validity each one has left; each summary tile filters
+the list to what it counts. The details read the issued certificate from its
+Secret and link the objects of an issuance to each other, and the menus ask for
+a new issuance, approve or deny a request, delete what is stuck, and edit an
+object as YAML.
 
 [Video Demo](https://github.com/user-attachments/assets/84c3de7e-81ca-43e1-8ed2-bd6dde19596d)
 
@@ -196,7 +198,13 @@ Every action on an existing object, except Edit YAML, asks first:
 - **Delete (cascade)**, on a Certificate, deletes it and then the Secret it
   names.
 - **Delete (stuck)**, on an Order that is not `valid` or `ready` or a Challenge
-  that is not `valid`, deletes it, so that cert-manager tries again.
+  that is not `valid`. Its dialog says what deletion does in that state: a
+  `pending` or `processing` Order, and a Challenge under an Order that is still
+  working, are recreated by cert-manager, so it offers **Delete**; a failed
+  Order (`invalid`, `expired` or `errored`), or a Challenge of one, restarts
+  nothing, so when the Order belongs to a Certificate it offers **Open
+  Certificate** instead, to Force Renew there. A deleted Challenge can wait in
+  `Terminating` until its solver resources are cleaned up.
 - **Edit YAML**, on all six kinds, opens the metadata and the spec of the object
   in an editor and saves them with an update.
 - **Create**, the + button of a list: Certificates opens a wizard of two steps,
@@ -206,9 +214,6 @@ Every action on an existing object, except Edit YAML, asks first:
 
 ## Limits
 
-- **The preference has no effect yet.** Preferences > Extensions > Cert Manager
-  saves **Show expired certificates**, but the Certificates page does not read
-  it, and always lists expired certificates.
 - **Edit YAML needs a page of the extension.** Its editor lives on the six list
   pages. Chosen in a drawer opened from another page of Freelens, the item shows
   nothing, and the editor opens when you next reach one of those pages.

@@ -1,6 +1,7 @@
 /**
  * Author: Maifee Ul Asad <maifeeulasad@gmail.com>
  * Co-Author: Claude Sonnet 4.6 <noreply@anthropic.com>
+ * Co-Author: Claude Opus 4.8 <noreply@anthropic.com>
  *
  * cert-manager Certificate CRD — v1
  * Ref: https://cert-manager.io/docs/reference/api-docs/#cert-manager.io/v1.Certificate
@@ -21,6 +22,10 @@ export interface CertificateStatus {
   notAfter?: string;
   notBefore?: string;
   renewalTime?: string;
+  // cert-manager increments this after it has written the new certificate to
+  // the Secret. `Issuing` flips to True earlier, before the Secret is updated,
+  // so re-reading on `revision` (not on `Issuing`) reflects the current Secret.
+  revision?: number;
   conditions?: Array<{ type: string; status: string; message?: string }>;
 }
 

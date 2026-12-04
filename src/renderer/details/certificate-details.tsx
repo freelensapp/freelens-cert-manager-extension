@@ -88,7 +88,7 @@ export function CertificateDetails({ object: cert }: Props) {
 
       <IssuanceChain object={cert} kind="Certificate" />
 
-      <X509Details secretName={spec.secretName} namespace={cert.getNs()} />
+      <X509Details secretName={spec.secretName} namespace={cert.getNs()} revision={status.revision} />
     </>
   );
 }
