@@ -881,6 +881,19 @@ export function resourceUid(resource: string, name: string): string {
 }
 
 /**
+ * The number of items in the host's store for the apiBase, read in the cluster
+ * frame. -1 when the store does not exist yet, so a kind whose page has never
+ * been opened reads 0 or -1.
+ */
+export async function storeItemCount(frame: Frame, apiBase: string): Promise<number> {
+  return frame.evaluate((apiBase) => {
+    const store = globalThis.FreelensExtensionApi?.Renderer?.K8sApi.apiManager.getStore(apiBase);
+
+    return store ? store.items.length : -1;
+  }, apiBase);
+}
+
+/**
  * Closes the details drawer if it is open: a click on a row toggles it.
  */
 async function closeDetails(frame: Frame) {

@@ -217,9 +217,6 @@ Every action on an existing object, except Edit YAML, asks first:
 - **Edit YAML needs a page of the extension.** Its editor lives on the six list
   pages. Chosen in a drawer opened from another page of Freelens, the item shows
   nothing, and the editor opens when you next reach one of those pages.
-- **Related objects come from what is loaded.** The details of a Certificate, a
-  CertificateRequest or an Order list the objects they own once the page of
-  that kind has been opened in the session.
 - **A page open while cert-manager is being installed can stay empty.** The API
   server can answer the first request for a CRD it has just created with a 429.
   Freelens shows a warning in the header of the list and does not ask again by

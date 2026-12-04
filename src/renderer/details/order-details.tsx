@@ -1,31 +1,17 @@
 /**
  * Author: Maifee Ul Asad <maifeeulasad@gmail.com>
  * Co-Author: Claude Sonnet 4.6 <noreply@anthropic.com>
+ * Co-Author: Claude Opus 4.8 <noreply@anthropic.com>
  */
 
 import { Renderer } from "@freelensapp/extensions";
-import { Challenge } from "../../common/api";
 import { acmeStateLabel, getOrderSpec, getOrderStatus } from "../../common/api/accessors";
-import { certReqSelfLink, challengeSelfLink, getOwnerRef, ResourceLink } from "../components/resource-link";
+import { IssuanceChain } from "../components/issuance-chain";
 
-import type { ChallengeStore, Order } from "../../common/api";
+import type { Order } from "../../common/api";
 
 interface Props {
   object: Order;
-}
-
-function getOwnedChallenges(order: Order) {
-  try {
-    const store = Challenge.getStore() as ChallengeStore;
-    return store.items.filter((ch) => {
-      const raw = ch as unknown as {
-        metadata?: { ownerReferences?: Array<{ kind: string; name: string }> };
-      };
-      return (raw.metadata?.ownerReferences ?? []).some((r) => r.kind === "Order" && r.name === order.getName());
-    });
-  } catch {
-    return [];
-  }
 }
 
 export function OrderDetails({ object: order }: Props) {
@@ -33,8 +19,6 @@ export function OrderDetails({ object: order }: Props) {
   const status = getOrderStatus(order);
   const dnsNames = spec.dnsNames ?? [];
   const ipAddresses = spec.ipAddresses ?? [];
-  const parentCR = getOwnerRef(order, "CertificateRequest");
-  const ownedChallenges = getOwnedChallenges(order);
 
   return (
     <>
@@ -73,23 +57,7 @@ export function OrderDetails({ object: order }: Props) {
         </Renderer.Component.DrawerItem>
       )}
 
-      {parentCR && (
-        <Renderer.Component.DrawerItem name="Certificate Request">
-          <ResourceLink label={parentCR.name} selfLink={certReqSelfLink(order.getNs() ?? "", parentCR.name)} />
-        </Renderer.Component.DrawerItem>
-      )}
-
-      {ownedChallenges.length > 0 && (
-        <Renderer.Component.DrawerItem name="Challenges">
-          {ownedChallenges.map((ch) => (
-            <ResourceLink
-              key={ch.getName()}
-              label={ch.getName()}
-              selfLink={challengeSelfLink(ch.getNs() ?? "", ch.getName())}
-            />
-          ))}
-        </Renderer.Component.DrawerItem>
-      )}
+      <IssuanceChain object={order} kind="Order" />
     </>
   );
 }
