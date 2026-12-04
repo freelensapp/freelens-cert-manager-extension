@@ -848,6 +848,25 @@ export function patchResource(resource: string, name: string, patch: object, { s
 }
 
 /**
+ * Waits until the value of an item of the open details drawer equals the
+ * expected text, for a value that a watch updates in place.
+ */
+export async function waitForDetailsValue(frame: Frame, itemName: string, expected: string) {
+  const value = detailsItemValue(frame, itemName);
+  const deadline = Date.now() + viewTimeout.timeout;
+
+  while (Date.now() < deadline) {
+    if ((await value.textContent()) === expected) {
+      return;
+    }
+
+    await new Promise((resolve) => setTimeout(resolve, 500));
+  }
+
+  throw new Error(`The item ${itemName} of the details drawer did not become "${expected}"`);
+}
+
+/**
  * The uid of a resource in the namespace of the test objects.
  */
 export function resourceUid(resource: string, name: string): string {
