@@ -69,10 +69,6 @@ const sanitizedExtensionId = extensionName.replace("@", "").replace("/", "--");
 // namespaced kind renders the namespace filter.
 const namespacePageId = "cert-manager-certificates";
 
-// The title and the input label of the extension's `appPreferences` entry.
-const preferencesTitle = "Cert Manager";
-const preferencesInputLabel = "Show expired certificates";
-
 const viewTimeout = { timeout: 60 * 1000 };
 
 const ansiEscapePattern = /\u001b\[[0-9;]*m/g;
@@ -526,24 +522,6 @@ export async function installExtension({ window }: AppSession, { reinstall = fal
 }
 
 /**
- * Opens the extension's tab in the "Extensions" tab group of the preferences,
- * and waits for the title and the input label of the extension's block. The
- * entry sets no `showInPreferencesTab`, so it is on the page of that tab
- * (`registrator-for-preference-items.injectable.tsx` in Freelens). It does not
- * change the preference.
- */
-export async function openExtensionPreferences({ window }: AppSession) {
-  await navigate(window, `/preferences/extension/${sanitizedExtensionId}`);
-
-  const page = window.locator(
-    `[data-preference-page-test="preference-item-for-extension-${sanitizedExtensionId}-page"]`,
-  );
-
-  await page.getByText(preferencesTitle, { exact: true }).first().waitFor(viewTimeout);
-  await page.getByText(preferencesInputLabel, { exact: true }).waitFor(viewTimeout);
-}
-
-/**
  * The catalog id of the kind cluster, looked up by its name.
  */
 async function kindClusterId(window: Page): Promise<string> {
@@ -780,6 +758,35 @@ export function setUpCluster() {
       '{"status":{"state":"pending"}}',
     );
   }
+
+  // The search, sort and tile tests of issue #11 read the Certificates'
+  // validity and readiness, which only the status carries. No controller runs,
+  // so write them: test-expired is past, test-expiring is within 30 days, test
+  // is far ahead, and test-ca is not Ready and has no notAfter (sorts last).
+  const day = 86_400_000;
+  const at = (days: number) => new Date(Date.now() + days * day).toISOString();
+  const ready = (status: string) => [
+    { type: "Ready", status, reason: "Test", message: "set by the integration test", lastTransitionTime: at(0) },
+  ];
+  const certStatuses: Record<string, object> = {
+    test: { notAfter: at(365), conditions: ready("True") },
+    "test-expired": { notAfter: at(-2), conditions: ready("True") },
+    "test-expiring": { notAfter: at(10), conditions: ready("True") },
+    "test-ca": { conditions: ready("False") },
+  };
+  for (const [name, status] of Object.entries(certStatuses)) {
+    kubectl(
+      "patch",
+      "certificate",
+      name,
+      "-n",
+      testNamespace,
+      "--subresource=status",
+      "--type=merge",
+      "-p",
+      JSON.stringify({ status }),
+    );
+  }
 }
 
 /**
@@ -928,6 +935,83 @@ export async function openListPage(frame: Frame, pageId: string, objectName = te
   await expectNoErrorPage(frame.locator("main"), "The list page");
 
   return row;
+}
+
+/**
+ * The names in the rows of the list, in their current order (the first cell
+ * after the checkbox is the name).
+ */
+export async function listRowNames(frame: Frame): Promise<string[]> {
+  await frame.locator(".TableRow").first().waitFor(viewTimeout);
+
+  return frame
+    .locator(".TableRow")
+    .evaluateAll((rows) =>
+      rows.map((row) => row.querySelector(".TableCell:not(.checkbox)")?.textContent?.trim() ?? ""),
+    );
+}
+
+/**
+ * Waits until the list's row names equal the expected ones, in order. The list
+ * re-renders asynchronously after a sort, a tile filter or a search, so the
+ * names are polled rather than read once.
+ */
+export async function waitForRowNames(frame: Frame, expected: string[]) {
+  const deadline = Date.now() + viewTimeout.timeout;
+  let names: string[] = [];
+
+  while (Date.now() < deadline) {
+    names = await listRowNames(frame);
+    if (names.length === expected.length && names.every((name, i) => name === expected[i])) {
+      return;
+    }
+
+    await new Promise((resolve) => setTimeout(resolve, 300));
+  }
+
+  throw new Error(`The list rows are [${names.join(", ")}], not [${expected.join(", ")}]`);
+}
+
+/**
+ * Waits until the given names appear in the list in this order. Rows of other
+ * objects, such as the fixtures of other tests, may sit anywhere around them.
+ */
+export async function waitForRowOrder(frame: Frame, expected: string[]) {
+  const deadline = Date.now() + viewTimeout.timeout;
+  let names: string[] = [];
+
+  while (Date.now() < deadline) {
+    names = (await listRowNames(frame)).filter((name) => expected.includes(name));
+    if (names.length === expected.length && names.every((name, i) => name === expected[i])) {
+      return;
+    }
+
+    await new Promise((resolve) => setTimeout(resolve, 300));
+  }
+
+  throw new Error(`The rows [${expected.join(", ")}] are listed as [${names.join(", ")}]`);
+}
+
+/**
+ * Sorts the list by the column with the given header title (one click, which
+ * sorts ascending).
+ */
+export async function sortByColumn(frame: Frame, title: string) {
+  await frame.locator(".TableHead .TableCell").filter({ hasText: title }).first().click();
+}
+
+/**
+ * Clicks a tile of the Certificates health summary, by its CertTile id.
+ */
+export async function clickCertTile(frame: Frame, tile: string) {
+  await frame.getByTestId(`cert-health-tile-${tile}`).click();
+}
+
+/**
+ * Types into the list's search box (an empty string clears it).
+ */
+export async function searchList(frame: Frame, text: string) {
+  await frame.locator(".SearchInput input").fill(text);
 }
 
 /**

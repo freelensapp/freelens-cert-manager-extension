@@ -1,6 +1,7 @@
 /**
  * Author: Maifee Ul Asad <maifeeulasad@gmail.com>
  * Co-Author: Claude Sonnet 4.6 <noreply@anthropic.com>
+ * Co-Author: Claude Opus 4.8 <noreply@anthropic.com>
  */
 
 import { Renderer } from "@freelensapp/extensions";
@@ -11,6 +12,7 @@ import { Issuer, type IssuerApi, type IssuerStore } from "../../common/api";
 import { getIssuerType, isIssuerReady } from "../../common/api/accessors";
 import { YamlEditorDialog } from "../components/yaml-editor-dialog";
 import { YamlEditorDialogHost } from "../components/yaml-editor-dialog-host";
+import { issuerSearch, issuerSort, searchFields } from "./list-filters";
 import { NotInstalled } from "./not-installed";
 
 const ISSUER_TEMPLATE = `apiVersion: cert-manager.io/v1
@@ -51,11 +53,13 @@ export const IssuersPage = observer(function IssuersPage() {
         isConfigurable
         tableId="cert-manager-issuers"
         className="IssuersPage"
+        searchFilters={[(issuer) => searchFields(issuer, issuerSearch(issuer))]}
+        sortingCallbacks={issuerSort}
         renderTableHeader={[
-          { title: "Name", className: "name" },
-          { title: "Namespace", className: "namespace" },
-          { title: "Ready", className: "ready" },
-          { title: "Type", className: "type" },
+          { title: "Name", className: "name", id: "name", sortBy: "name", resizable: true },
+          { title: "Namespace", className: "namespace", id: "namespace", sortBy: "namespace", resizable: true },
+          { title: "Ready", className: "ready", id: "ready", sortBy: "ready", resizable: true },
+          { title: "Type", className: "type", id: "type", sortBy: "type", resizable: true },
         ]}
         renderTableContents={(issuer) => [
           issuer.getName(),
