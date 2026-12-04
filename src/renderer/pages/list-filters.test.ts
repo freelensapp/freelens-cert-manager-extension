@@ -12,6 +12,7 @@ import {
   expiryDays,
   notAfterSortKey,
   orderSearch,
+  searchFields,
 } from "./list-filters";
 
 import type { Renderer } from "@freelensapp/extensions";
@@ -99,5 +100,26 @@ describe("search and sort with no status or spec", () => {
     expect(certificateSort.ready(bare)).toBe(0);
     expect(certificateSort.validity(bare)).toBe(Number.MAX_SAFE_INTEGER);
     expect(certificateSort.namespace(bare)).toBe("team-a");
+  });
+});
+
+describe("searchFields", () => {
+  function withSearchFields(fields: (string | undefined)[]): AnyObj {
+    return { getSearchFields: () => fields } as unknown as AnyObj;
+  }
+
+  it("drops undefined from getSearchFields() (e.g. a ClusterIssuer's namespace)", () => {
+    // A ClusterIssuer is cluster-scoped, so getSearchFields() holds an undefined namespace.
+    const result = searchFields(withSearchFields(["name=ca-issuer", undefined]), ["SelfSigned"]);
+    expect(result).toEqual(["name=ca-issuer", "SelfSigned"]);
+    expect(result).not.toContain(undefined);
+    expect(result.join(" ")).not.toContain("undefined");
+  });
+
+  it("drops a missing extra field, so a search for 'fin' never matches 'undefined'", () => {
+    // A Certificate with no common name: its extra search includes undefined.
+    const result = searchFields(withSearchFields(["name=web"]), ["web-tls", undefined, "Issuer/ca"]);
+    expect(result).toEqual(["name=web", "web-tls", "Issuer/ca"]);
+    expect(result.some((f) => f.includes("fin"))).toBe(false);
   });
 });

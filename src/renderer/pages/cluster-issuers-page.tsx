@@ -12,7 +12,7 @@ import { ClusterIssuer, type ClusterIssuerApi, type ClusterIssuerStore } from ".
 import { getClusterIssuerType, isClusterIssuerReady } from "../../common/api/accessors";
 import { YamlEditorDialog } from "../components/yaml-editor-dialog";
 import { YamlEditorDialogHost } from "../components/yaml-editor-dialog-host";
-import { clusterIssuerSearch, clusterIssuerSort } from "./list-filters";
+import { clusterIssuerSearch, clusterIssuerSort, searchFields } from "./list-filters";
 import { NotInstalled } from "./not-installed";
 
 const CLUSTER_ISSUER_TEMPLATE = `apiVersion: cert-manager.io/v1
@@ -49,7 +49,7 @@ export const ClusterIssuersPage = observer(function ClusterIssuersPage() {
         isConfigurable
         tableId="cert-manager-cluster-issuers"
         className="ClusterIssuersPage"
-        searchFilters={[(issuer) => [...issuer.getSearchFields(), ...clusterIssuerSearch(issuer)]]}
+        searchFilters={[(issuer) => searchFields(issuer, clusterIssuerSearch(issuer))]}
         sortingCallbacks={clusterIssuerSort}
         renderTableHeader={[
           { title: "Name", className: "name", id: "name", sortBy: "name", resizable: true },

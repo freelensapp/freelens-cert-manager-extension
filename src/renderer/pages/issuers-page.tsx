@@ -12,7 +12,7 @@ import { Issuer, type IssuerApi, type IssuerStore } from "../../common/api";
 import { getIssuerType, isIssuerReady } from "../../common/api/accessors";
 import { YamlEditorDialog } from "../components/yaml-editor-dialog";
 import { YamlEditorDialogHost } from "../components/yaml-editor-dialog-host";
-import { issuerSearch, issuerSort } from "./list-filters";
+import { issuerSearch, issuerSort, searchFields } from "./list-filters";
 import { NotInstalled } from "./not-installed";
 
 const ISSUER_TEMPLATE = `apiVersion: cert-manager.io/v1
@@ -53,7 +53,7 @@ export const IssuersPage = observer(function IssuersPage() {
         isConfigurable
         tableId="cert-manager-issuers"
         className="IssuersPage"
-        searchFilters={[(issuer) => [...issuer.getSearchFields(), ...issuerSearch(issuer)]]}
+        searchFilters={[(issuer) => searchFields(issuer, issuerSearch(issuer))]}
         sortingCallbacks={issuerSort}
         renderTableHeader={[
           { title: "Name", className: "name", id: "name", sortBy: "name", resizable: true },

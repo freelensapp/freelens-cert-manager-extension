@@ -9,7 +9,7 @@ import { observer } from "mobx-react";
 import { Challenge, type ChallengeApi } from "../../common/api";
 import { acmeStateLabel, getChallengeSpec, getChallengeStatus } from "../../common/api/accessors";
 import { YamlEditorDialogHost } from "../components/yaml-editor-dialog-host";
-import { challengeSearch, challengeSort } from "./list-filters";
+import { challengeSearch, challengeSort, searchFields } from "./list-filters";
 import { NotInstalled } from "./not-installed";
 
 export const ChallengesPage = observer(function ChallengesPage() {
@@ -27,7 +27,7 @@ export const ChallengesPage = observer(function ChallengesPage() {
         isConfigurable
         tableId="cert-manager-challenges"
         className="ChallengesPage"
-        searchFilters={[(challenge) => [...challenge.getSearchFields(), ...challengeSearch(challenge)]]}
+        searchFilters={[(challenge) => searchFields(challenge, challengeSearch(challenge))]}
         sortingCallbacks={challengeSort}
         renderTableHeader={[
           { title: "Name", className: "name", id: "name", sortBy: "name", resizable: true },

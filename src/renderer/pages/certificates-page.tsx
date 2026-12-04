@@ -14,7 +14,7 @@ import { CertHealthSummaryObserver } from "../components/cert-health-summary";
 import { CertificateWizardDialog } from "../components/certificate-wizard-dialog";
 import { ValidityBar } from "../components/validity-bar";
 import { YamlEditorDialogHost } from "../components/yaml-editor-dialog-host";
-import { type CertTile, certificateSearch, certificateSort, certMatchesTile } from "./list-filters";
+import { type CertTile, certificateSearch, certificateSort, certMatchesTile, searchFields } from "./list-filters";
 import { NotInstalled } from "./not-installed";
 
 const TILE_LABEL: Record<Exclude<CertTile, "total">, string> = {
@@ -80,7 +80,7 @@ export const CertificatesPage = observer(function CertificatesPage() {
             isConfigurable
             tableId="cert-manager-certificates"
             className="CertificatesPage"
-            searchFilters={[(cert) => [...cert.getSearchFields(), ...certificateSearch(cert)]]}
+            searchFilters={[(cert) => searchFields(cert, certificateSearch(cert))]}
             sortingCallbacks={certificateSort}
             filterItems={filterItems}
             customizeHeader={customizeHeader}

@@ -74,6 +74,17 @@ export function certMatchesTile(cert: AnyObj, tile: CertTile, now: number): bool
 
 // ── Search fields (combined with getSearchFields() on each page) ──────────────
 
+/**
+ * The fields a list searches: the host's getSearchFields() plus the kind's
+ * extra fields, with every missing value dropped. The host matches an
+ * `undefined` field as the literal text "undefined" — a ClusterIssuer's
+ * namespace from getSearchFields() among them, and any extra field that can be
+ * absent — so without this a search for "fin" would hit "undefined".
+ */
+export function searchFields(obj: AnyObj, extra: (string | undefined)[]): string[] {
+  return [...obj.getSearchFields(), ...extra].filter((v): v is string => v != null);
+}
+
 export function certificateSearch(cert: AnyObj): (string | undefined)[] {
   const spec = getCertSpec(cert);
   return [spec.secretName, spec.commonName, ...(spec.dnsNames ?? []), issuerText(spec.issuerRef)];

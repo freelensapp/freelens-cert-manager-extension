@@ -12,7 +12,7 @@ import { CertificateRequest, type CertificateRequestApi, type CertificateRequest
 import { getCertReqSpec, isCertReqApproved, isCertReqDenied, isCertReqReady } from "../../common/api/accessors";
 import { YamlEditorDialog } from "../components/yaml-editor-dialog";
 import { YamlEditorDialogHost } from "../components/yaml-editor-dialog-host";
-import { certRequestSearch, certRequestSort } from "./list-filters";
+import { certRequestSearch, certRequestSort, searchFields } from "./list-filters";
 import { NotInstalled } from "./not-installed";
 
 const CERT_REQUEST_TEMPLATE = `apiVersion: cert-manager.io/v1
@@ -57,7 +57,7 @@ export const CertificateRequestsPage = observer(function CertificateRequestsPage
         isConfigurable
         tableId="cert-manager-certificate-requests"
         className="CertificateRequestsPage"
-        searchFilters={[(cr) => [...cr.getSearchFields(), ...certRequestSearch(cr)]]}
+        searchFilters={[(cr) => searchFields(cr, certRequestSearch(cr))]}
         sortingCallbacks={certRequestSort}
         renderTableHeader={[
           { title: "Name", className: "name", id: "name", sortBy: "name", resizable: true },

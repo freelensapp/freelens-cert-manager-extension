@@ -9,7 +9,7 @@ import { observer } from "mobx-react";
 import { Order, type OrderApi } from "../../common/api";
 import { acmeStateLabel, getOrderSpec, getOrderStatus } from "../../common/api/accessors";
 import { YamlEditorDialogHost } from "../components/yaml-editor-dialog-host";
-import { orderSearch, orderSort } from "./list-filters";
+import { orderSearch, orderSort, searchFields } from "./list-filters";
 import { NotInstalled } from "./not-installed";
 
 export const OrdersPage = observer(function OrdersPage() {
@@ -27,7 +27,7 @@ export const OrdersPage = observer(function OrdersPage() {
         isConfigurable
         tableId="cert-manager-orders"
         className="OrdersPage"
-        searchFilters={[(order) => [...order.getSearchFields(), ...orderSearch(order)]]}
+        searchFilters={[(order) => searchFields(order, orderSearch(order))]}
         sortingCallbacks={orderSort}
         renderTableHeader={[
           { title: "Name", className: "name", id: "name", sortBy: "name", resizable: true },
