@@ -61,6 +61,23 @@ function Dialog({ isOpen, children }: DialogProps) {
   return isOpen ? React.createElement("div", null, children) : null;
 }
 
+interface DrawerTitleProps {
+  children?: React.ReactNode;
+}
+
+function DrawerTitle({ children }: DrawerTitleProps) {
+  return React.createElement("div", { className: "DrawerTitle" }, children);
+}
+
+interface DrawerItemProps {
+  name?: React.ReactNode;
+  children?: React.ReactNode;
+}
+
+function DrawerItem({ name, children }: DrawerItemProps) {
+  return React.createElement("div", { className: "DrawerItem" }, name, children);
+}
+
 interface MonacoEditorProps {
   value?: string;
   onChange?: (value: string) => void;
@@ -97,6 +114,8 @@ export const kubeJsonApiPost = vi.fn();
 export const Renderer = {
   Component: {
     Dialog,
+    DrawerItem,
+    DrawerTitle,
     Icon,
     MenuItem,
     MonacoEditor,
@@ -110,6 +129,10 @@ export const Renderer = {
     LensExtensionKubeObject,
     KubeApi: class KubeApi {},
     KubeObjectStore: class KubeObjectStore {},
+    // Read by name in X509Details; tests set its resolved value per case.
+    secretsApi: {
+      get: vi.fn(),
+    },
     KubeJsonApi: {
       forCluster: () => ({ post: kubeJsonApiPost }),
     },

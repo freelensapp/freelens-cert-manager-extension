@@ -14,6 +14,7 @@ import { YamlEditorDialog } from "../components/yaml-editor-dialog";
 import { YamlEditorDialogHost } from "../components/yaml-editor-dialog-host";
 import { useAccessReview } from "../hooks/use-access-review";
 import { clusterIssuerCreateReview } from "../menus/access-reviews";
+import { clusterIssuerSearch, clusterIssuerSort, searchFields } from "./list-filters";
 import { NotInstalled } from "./not-installed";
 
 const CLUSTER_ISSUER_TEMPLATE = `apiVersion: cert-manager.io/v1
@@ -65,10 +66,12 @@ export const ClusterIssuersPage = observer(function ClusterIssuersPage() {
         isConfigurable
         tableId="cert-manager-cluster-issuers"
         className="ClusterIssuersPage"
+        searchFilters={[(issuer) => searchFields(issuer, clusterIssuerSearch(issuer))]}
+        sortingCallbacks={clusterIssuerSort}
         renderTableHeader={[
-          { title: "Name", className: "name" },
-          { title: "Ready", className: "ready" },
-          { title: "Type", className: "type" },
+          { title: "Name", className: "name", id: "name", sortBy: "name", resizable: true },
+          { title: "Ready", className: "ready", id: "ready", sortBy: "ready", resizable: true },
+          { title: "Type", className: "type", id: "type", sortBy: "type", resizable: true },
         ]}
         renderTableContents={(issuer) => [
           issuer.getName(),

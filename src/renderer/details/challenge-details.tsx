@@ -1,10 +1,12 @@
 /**
  * Author: Maifee Ul Asad <maifeeulasad@gmail.com>
  * Co-Author: Claude Sonnet 4.6 <noreply@anthropic.com>
+ * Co-Author: Claude Opus 4.8 <noreply@anthropic.com>
  */
 
 import { Renderer } from "@freelensapp/extensions";
 import { acmeStateLabel, getChallengeSpec, getChallengeStatus } from "../../common/api/accessors";
+import { IssuanceChain } from "../components/issuance-chain";
 
 import type { Challenge } from "../../common/api";
 
@@ -47,6 +49,8 @@ export function ChallengeDetails({ object: challenge }: Props) {
       )}
 
       {status.reason && <Renderer.Component.DrawerItem name="Reason">{status.reason}</Renderer.Component.DrawerItem>}
+
+      <IssuanceChain object={challenge} kind="Challenge" />
     </>
   );
 }

@@ -4,18 +4,25 @@
  * Co-Author: Claude Opus 4.8 <noreply@anthropic.com>
  *
  * "Delete (stuck)" menu item for ACME Challenges.
- * Challenges can get stuck when the ACME solver cannot present the challenge
- * token (DNS propagation failure, ingress misconfiguration, etc.).
- * Deleting a stuck Challenge causes the parent Order to retry.
+ * It appears for a Challenge that is not `valid`. The dialog follows the state
+ * of the Challenge and of its parent Order, read when the item is clicked:
+ * a Challenge under an Order still working is recreated by that Order; a
+ * Challenge of a failed Order (`invalid`, `expired`, `errored`) restarts
+ * nothing, so for one owned through a CertificateRequest the dialog opens its
+ * Certificate for Force Renew; any other Challenge is deleted with no promise
+ * of a retry. A deleted Challenge can wait in Terminating until its solver
+ * resources are cleaned up.
  */
 
 import { type Common, Renderer } from "@freelensapp/extensions";
-import { Challenge } from "../../common/api";
-import { acmeStateLabel, getChallengeStatus } from "../../common/api/accessors";
+import { Challenge, Order } from "../../common/api";
+import { getChallengeStatus } from "../../common/api/accessors";
 import { useAccessReview } from "../hooks/use-access-review";
 import { challengeDeleteReview } from "./access-reviews";
+import { orderNameOfChallenge, planChallengeStuckDelete } from "./delete-stuck";
+import { openStuckDeleteDialog } from "./stuck-delete-dialog";
 
-import type { ChallengeStore } from "../../common/api";
+import type { ChallengeStore, OrderStore } from "../../common/api";
 
 type Props = Common.Types.KubeObjectMenuItemProps<Challenge>;
 
@@ -27,28 +34,34 @@ export function ChallengeDeleteStuckMenuItem({ object: challenge, toolbar }: Pro
 
   if (!isStuck || decision === "denied") return null;
 
-  function handleDelete() {
+  async function handleDelete() {
     const ns = challenge.getNs();
     const name = challenge.getName();
 
-    Renderer.Component.ConfirmDialog.open({
-      message:
-        `Delete stuck Challenge "${name}" in namespace "${ns}" (state: ${acmeStateLabel(state)})?\n\n` +
-        `The parent Order will retry issuance.\n\n` +
-        `⚠ If the ACME solver pod is still running, the Challenge may get stuck in Terminating ` +
-        `because cert-manager cannot remove its finalizer. ` +
-        `Check the cert-manager controller logs if deletion does not complete within a minute.`,
-      labelOk: "Delete",
-      ok: async () => {
-        try {
-          const api = (Challenge.getStore() as ChallengeStore).api;
-          await api.delete({ name, namespace: ns });
-        } catch (err) {
-          Renderer.Component.Notifications.error(
-            `Failed to delete Challenge "${ns}/${name}": ${err instanceof Error ? err.message : String(err)}`,
-          );
-        }
-      },
+    // Read the parent Order to decide the dialog: its store can be empty or
+    // stale, and getStore() throws for a kind the cluster does not serve, so a
+    // failed read leaves the Order unknown (a plan with no promise of a retry).
+    let order: Order | null = null;
+    const orderName = orderNameOfChallenge(challenge);
+    if (orderName && ns) {
+      try {
+        order = await (Order.getStore() as OrderStore).api.get({ name: orderName, namespace: ns });
+      } catch {
+        order = null;
+      }
+    }
+
+    const plan = planChallengeStuckDelete(challenge, order);
+
+    openStuckDeleteDialog(plan, async () => {
+      try {
+        const api = (Challenge.getStore() as ChallengeStore).api;
+        await api.delete({ name, namespace: ns });
+      } catch (err) {
+        Renderer.Component.Notifications.error(
+          `Failed to delete Challenge "${ns}/${name}": ${err instanceof Error ? err.message : String(err)}`,
+        );
+      }
     });
   }
 
