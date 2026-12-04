@@ -78,12 +78,51 @@ function DrawerItem({ name, children }: DrawerItemProps) {
   return React.createElement("div", { className: "DrawerItem" }, name, children);
 }
 
+interface MonacoEditorProps {
+  value?: string;
+  onChange?: (value: string) => void;
+}
+
+function MonacoEditor({ value, onChange }: MonacoEditorProps) {
+  return React.createElement("textarea", {
+    className: "MonacoEditor",
+    value: value ?? "",
+    onChange: (e: React.ChangeEvent<HTMLTextAreaElement>) => onChange?.(e.target.value),
+  });
+}
+
+interface MenuItemProps {
+  onClick?: () => void;
+  children?: React.ReactNode;
+}
+
+function MenuItem({ onClick, children }: MenuItemProps) {
+  return React.createElement("button", { type: "button", className: "MenuItem", onClick }, children);
+}
+
+interface IconProps {
+  title?: string;
+}
+
+function Icon({ title }: IconProps) {
+  return React.createElement("span", { className: "Icon" }, title);
+}
+
+/** Captures the body posted to SelfSubjectAccessReview; tests set its result. */
+export const kubeJsonApiPost = vi.fn();
+
 export const Renderer = {
   Component: {
     Dialog,
     DrawerItem,
     DrawerTitle,
+    Icon,
+    MenuItem,
+    MonacoEditor,
     KubeObjectListLayout,
+  },
+  Catalog: {
+    getActiveCluster: () => ({ id: "test-cluster" }),
   },
   K8sApi: {
     KubeObject: LensExtensionKubeObject,
@@ -93,6 +132,9 @@ export const Renderer = {
     // Read by name in X509Details; tests set its resolved value per case.
     secretsApi: {
       get: vi.fn(),
+    },
+    KubeJsonApi: {
+      forCluster: () => ({ post: kubeJsonApiPost }),
     },
   },
 };

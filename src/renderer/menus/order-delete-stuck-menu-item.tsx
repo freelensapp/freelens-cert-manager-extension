@@ -15,6 +15,8 @@
 import { type Common, Renderer } from "@freelensapp/extensions";
 import { Order } from "../../common/api";
 import { getOrderStatus } from "../../common/api/accessors";
+import { useAccessReview } from "../hooks/use-access-review";
+import { orderDeleteReview } from "./access-reviews";
 import { planOrderStuckDelete } from "./delete-stuck";
 import { openStuckDeleteDialog } from "./stuck-delete-dialog";
 
@@ -23,10 +25,12 @@ import type { OrderStore } from "../../common/api";
 type Props = Common.Types.KubeObjectMenuItemProps<Order>;
 
 export function OrderDeleteStuckMenuItem({ object: order, toolbar }: Props) {
+  // The hook runs before the early return, so the order of hooks never changes.
+  const decision = useAccessReview(orderDeleteReview(order));
   const state = getOrderStatus(order).state;
   const isStuck = state && state !== "valid" && state !== "ready";
 
-  if (!isStuck) return null;
+  if (!isStuck || decision === "denied") return null;
 
   function handleDelete() {
     const ns = order.getNs();
@@ -38,8 +42,9 @@ export function OrderDeleteStuckMenuItem({ object: order, toolbar }: Props) {
         const api = (Order.getStore() as OrderStore).api;
         await api.delete({ name, namespace: ns });
       } catch (err) {
-        // Reporting a refused delete to the user is issue #10.
-        console.error(`[cert-manager] delete Order failed for ${ns}/${name}:`, err);
+        Renderer.Component.Notifications.error(
+          `Failed to delete Order "${ns}/${name}": ${err instanceof Error ? err.message : String(err)}`,
+        );
       }
     });
   }

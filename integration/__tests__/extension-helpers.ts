@@ -108,6 +108,12 @@ export interface AppSession {
   window: Page;
   /** The errors logged so far. */
   errors(): string[];
+  /**
+   * Leaves out an error a test expects on purpose, such as a request the
+   * extension makes that the cluster refuses by design. Match it by its text
+   * and URL, not by "Failed to load resource" alone.
+   */
+  ignoreErrors(pattern: RegExp): void;
   /** The paths of the requests that the dev file route failed so far, in order, one entry per failure. */
   devFileRouteFailures(): string[];
   /** Stops collecting errors; returns every error logged until then. */
@@ -201,6 +207,7 @@ async function describeConsoleArgs(msg: ConsoleMessage): Promise<string> {
  */
 function collectErrors(window: Page) {
   const errorLogs: string[] = [];
+  const ignored: RegExp[] = [];
   const pendingDescriptions: Promise<void>[] = [];
   // The thrown `Event`s, kept apart until the main log tells whether the dev
   // file route failed a request.
@@ -318,6 +325,9 @@ function collectErrors(window: Page) {
   window.on("pageerror", onPageError);
 
   return {
+    ignore: (pattern: RegExp) => {
+      ignored.push(pattern);
+    },
     errors: () => {
       readMainLog();
 
@@ -326,7 +336,9 @@ function collectErrors(window: Page) {
         .filter(({ path }) => !failedPaths.has(path))
         .map(({ text }) => text);
 
-      return [...errorLogs, ...unexplainedBadGateways, ...(failedPaths.size ? [] : workerLoadErrors)];
+      return [...errorLogs, ...unexplainedBadGateways, ...(failedPaths.size ? [] : workerLoadErrors)].filter(
+        (error) => !ignored.some((pattern) => pattern.test(error)),
+      );
     },
     devFileRouteFailures: () => {
       readMainLog();
@@ -374,6 +386,7 @@ export async function connectApp(): Promise<AppSession> {
       browser,
       window,
       errors: collector.errors,
+      ignoreErrors: collector.ignore,
       devFileRouteFailures: collector.devFileRouteFailures,
       stopCollecting,
       close: async () => {
@@ -717,6 +730,15 @@ function kubectl(...args: string[]): string {
   return runKubectl(args);
 }
 
+/** Whether a resource exists in the namespace of the test objects. */
+export function resourceExists(resource: string, name: string): boolean {
+  return (
+    runKubectl(["get", resource, name, "-n", testNamespace, "--ignore-not-found", "-o", "name"], {
+      quiet: true,
+    }).trim() !== ""
+  );
+}
+
 /**
  * Deletes the CRDs of the six kinds, and with them every object of theirs, the
  * cluster-scoped test object included.
@@ -725,11 +747,22 @@ function deleteCertManagerCrds() {
   kubectl("delete", "crd", ...crdNames, "--ignore-not-found", "--wait");
 }
 
+/** The ValidatingAdmissionPolicy and binding of the cascade test (cluster-scoped, so not removed with the CRDs). */
+const testPolicyName = "cert-manager-ext-test-deny-secret-delete";
+
+function deleteTestPolicies() {
+  kubectl("delete", "validatingadmissionpolicybinding", testPolicyName, "--ignore-not-found", "--wait");
+  kubectl("delete", "validatingadmissionpolicy", testPolicyName, "--ignore-not-found", "--wait");
+}
+
 /**
  * Removes what an earlier run left, then applies the CRDs of the release and,
  * once they are established, the test objects.
  */
 export function setUpCluster() {
+  // Remove the policy first: it denies deleting the cascade-tls Secret, so the
+  // namespace would otherwise stay Terminating and the wait would time out.
+  deleteTestPolicies();
   kubectl("delete", "namespace", testNamespace, "--ignore-not-found", "--wait");
   deleteCertManagerCrds();
 
@@ -803,6 +836,9 @@ function applyFixture(file: string, ...args: string[]) {
  */
 export function tearDownCluster() {
   try {
+    // The policy goes first: it denies deleting the cascade-tls Secret, so the
+    // namespace would otherwise stay Terminating and the wait would time out.
+    deleteTestPolicies();
     kubectl("delete", "namespace", testNamespace, "--ignore-not-found", "--wait");
   } finally {
     deleteCertManagerCrds();

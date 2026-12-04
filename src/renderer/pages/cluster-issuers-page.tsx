@@ -12,6 +12,8 @@ import { ClusterIssuer, type ClusterIssuerApi, type ClusterIssuerStore } from ".
 import { getClusterIssuerType, isClusterIssuerReady } from "../../common/api/accessors";
 import { YamlEditorDialog } from "../components/yaml-editor-dialog";
 import { YamlEditorDialogHost } from "../components/yaml-editor-dialog-host";
+import { useAccessReview } from "../hooks/use-access-review";
+import { clusterIssuerCreateReview } from "../menus/access-reviews";
 import { clusterIssuerSearch, clusterIssuerSort, searchFields } from "./list-filters";
 import { NotInstalled } from "./not-installed";
 
@@ -26,6 +28,10 @@ spec:
 export const ClusterIssuersPage = observer(function ClusterIssuersPage() {
   const [createOpen, setCreateOpen] = useState(false);
   const [createYaml, setCreateYaml] = useState(CLUSTER_ISSUER_TEMPLATE);
+  // Hook before the getStore() early return, so the order of hooks is stable.
+  // ClusterIssuers are cluster-scoped, so the + can be checked up front (unlike
+  // the namespaced kinds, whose create dialog picks the namespace).
+  const canCreate = useAccessReview(clusterIssuerCreateReview());
 
   let store: ReturnType<typeof ClusterIssuer.getStore<ClusterIssuer>>;
   try {
@@ -33,6 +39,17 @@ export const ClusterIssuersPage = observer(function ClusterIssuersPage() {
   } catch {
     return <NotInstalled resource="ClusterIssuer" />;
   }
+
+  const addRemoveButtons =
+    canCreate === "denied"
+      ? undefined
+      : {
+          onAdd: () => {
+            setCreateYaml(CLUSTER_ISSUER_TEMPLATE);
+            setCreateOpen(true);
+          },
+          addTooltip: "Create ClusterIssuer",
+        };
 
   async function handleCreate(yamlStr: string) {
     const data = load(yamlStr) as Record<string, unknown>;
@@ -61,13 +78,7 @@ export const ClusterIssuersPage = observer(function ClusterIssuersPage() {
           isClusterIssuerReady(issuer) ? "✓" : "✗",
           getClusterIssuerType(issuer),
         ]}
-        addRemoveButtons={{
-          onAdd: () => {
-            setCreateYaml(CLUSTER_ISSUER_TEMPLATE);
-            setCreateOpen(true);
-          },
-          addTooltip: "Create ClusterIssuer",
-        }}
+        addRemoveButtons={addRemoveButtons}
       />
       <YamlEditorDialog
         isOpen={createOpen}

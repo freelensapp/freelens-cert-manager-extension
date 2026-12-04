@@ -234,3 +234,27 @@ spec:
   token: chain-token
   type: HTTP-01
   url: https://acme.example.com/challenge/chain
+---
+# For the Delete (cascade) partial-failure test of issue #10: a Certificate and
+# its Secret. A ValidatingAdmissionPolicy (cluster-objects.yaml) refuses to
+# delete the Secret, so the cascade deletes the Certificate and reports that the
+# Secret stayed.
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: cascade
+spec:
+  secretName: cascade-tls
+  dnsNames:
+  - cascade.example.com
+  issuerRef:
+    name: test-issuer
+    kind: Issuer
+---
+apiVersion: v1
+kind: Secret
+metadata:
+  name: cascade-tls
+type: Opaque
+data:
+  tls.crt: LS0tLS1CRUdJTiBDRVJUSUZJQ0FURS0tLS0tCk1JSUJxekNDQVZDZ0F3SUJBZ0lVZHJ6U0hCT0Z4RHgrYjRwSkRkNzlFUDlYWUNrd0NnWUlLb1pJemowRUF3SXcKR3pFWk1CY0dBMVVFQXd3UWRHVnpkQzVsZUdGdGNHeGxMbU52YlRBZ0Z3MHlOakV4TWpNeE5EUXhNVFZhR0E4eQpNVEkyTVRBek1ERTBOREV4TlZvd0d6RVpNQmNHQTFVRUF3d1FkR1Z6ZEM1bGVHRnRjR3hsTG1OdmJUQlpNQk1HCkJ5cUdTTTQ5QWdFR0NDcUdTTTQ5QXdFSEEwSUFCTU1CelNvRGxNVUhlRjhCWmtCVUNrVHFKTG54VjVuL3VDV3IKc0Y1Y1VEKy9uM2dwSGVoY3QvN0xkVFlqMjFEbUFlSGw0R0o2aS9BK2M4eGFIRTVNQXdpamNEQnVNQjBHQTFVZApEZ1FXQkJROHJ3YlFNVGVWWWhMTGZHTy9FYStuTGNYTWVUQWZCZ05WSFNNRUdEQVdnQlE4cndiUU1UZVZZaExMCmZHTy9FYStuTGNYTWVUQVBCZ05WSFJNQkFmOEVCVEFEQVFIL01Cc0dBMVVkRVFRVU1CS0NFSFJsYzNRdVpYaGgKYlhCc1pTNWpiMjB3Q2dZSUtvWkl6ajBFQXdJRFNRQXdSZ0loQUxTNEZkdWx2R2FEOHpucHFmNzlmNnVmai9BSAorcDdPUXVvRjdVWGRMSzB4QWlFQS9NdUxZd1N3NWZxMzRUWGNMSHNjWXRBamtoV1YyZGU2NmNvdW13R2dnMlE9Ci0tLS0tRU5EIENFUlRJRklDQVRFLS0tLS0K

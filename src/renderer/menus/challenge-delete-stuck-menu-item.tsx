@@ -17,6 +17,8 @@
 import { type Common, Renderer } from "@freelensapp/extensions";
 import { Challenge, Order } from "../../common/api";
 import { getChallengeStatus } from "../../common/api/accessors";
+import { useAccessReview } from "../hooks/use-access-review";
+import { challengeDeleteReview } from "./access-reviews";
 import { orderNameOfChallenge, planChallengeStuckDelete } from "./delete-stuck";
 import { openStuckDeleteDialog } from "./stuck-delete-dialog";
 
@@ -25,10 +27,12 @@ import type { ChallengeStore, OrderStore } from "../../common/api";
 type Props = Common.Types.KubeObjectMenuItemProps<Challenge>;
 
 export function ChallengeDeleteStuckMenuItem({ object: challenge, toolbar }: Props) {
+  // The hook runs before the early return, so the order of hooks never changes.
+  const decision = useAccessReview(challengeDeleteReview(challenge));
   const state = getChallengeStatus(challenge).state;
   const isStuck = state && state !== "valid";
 
-  if (!isStuck) return null;
+  if (!isStuck || decision === "denied") return null;
 
   async function handleDelete() {
     const ns = challenge.getNs();

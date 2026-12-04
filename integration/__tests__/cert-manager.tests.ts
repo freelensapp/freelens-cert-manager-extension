@@ -29,6 +29,7 @@ import {
   openListPage,
   openRowMenu,
   patchResource,
+  resourceExists,
   resourceUid,
   searchList,
   setUpCluster,
@@ -348,6 +349,32 @@ describe.skipIf(!(await appReady({ cluster: true })))(
       await searchList(frame, "expiring.example.com");
       await waitForRowNames(frame, ["test-expiring"]);
       await searchList(frame, "");
+    });
+
+    it("reports the Secret that stays when a cascade delete cannot remove it", async () => {
+      if (!session) {
+        throw new Error("The app is not connected");
+      }
+
+      // The policy refuses to delete cascade-tls, so that Secret DELETE is a 422 by design.
+      session.ignoreErrors(/status of 422[\s\S]*secrets\/cascade-tls/);
+
+      const row = await openListPage(frame, "cert-manager-certificates", "cascade");
+      const menu = await openRowMenu(frame, row);
+
+      await clickMenuItem(frame, menu, "Delete (cascade)");
+      await confirmDialog(frame, "Delete");
+
+      // The Certificate is deleted; the Secret stays.
+      await row.waitFor({ state: "detached", timeout: 60_000 });
+      expect(resourceExists("secret", "cascade-tls")).toBe(true);
+
+      // The notification names the Secret that was not deleted.
+      await frame
+        .locator(".Notifications")
+        .getByText('its Secret "cascade-tls" was not deleted', { exact: false })
+        .first()
+        .waitFor({ timeout: 60_000 });
     });
   },
 );
