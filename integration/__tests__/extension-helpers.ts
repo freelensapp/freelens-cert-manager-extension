@@ -911,6 +911,27 @@ export async function listRowNames(frame: Frame): Promise<string[]> {
 }
 
 /**
+ * Waits until the list's row names equal the expected ones, in order. The list
+ * re-renders asynchronously after a sort, a tile filter or a search, so the
+ * names are polled rather than read once.
+ */
+export async function waitForRowNames(frame: Frame, expected: string[]) {
+  const deadline = Date.now() + viewTimeout.timeout;
+  let names: string[] = [];
+
+  while (Date.now() < deadline) {
+    names = await listRowNames(frame);
+    if (names.length === expected.length && names.every((name, i) => name === expected[i])) {
+      return;
+    }
+
+    await new Promise((resolve) => setTimeout(resolve, 300));
+  }
+
+  throw new Error(`The list rows are [${names.join(", ")}], not [${expected.join(", ")}]`);
+}
+
+/**
  * Sorts the list by the column with the given header title (one click, which
  * sorts ascending).
  */

@@ -24,7 +24,6 @@ import {
   expectDetailsApiVersion,
   expectToolbarIconOnly,
   installExtension,
-  listRowNames,
   openDetails,
   openKindCluster,
   openListPage,
@@ -35,6 +34,7 @@ import {
   tearDownCluster,
   waitForCondition,
   waitForMenuItem,
+  waitForRowNames,
 } from "./extension-helpers";
 
 import type { Frame } from "playwright";
@@ -264,16 +264,16 @@ describe.skipIf(!(await appReady({ cluster: true })))(
 
       // Validity ascending: expired, soonest to expire, latest, then no notAfter.
       await sortByColumn(frame, "Validity");
-      expect(await listRowNames(frame)).toEqual(["test-expired", "test-expiring", "test", "test-ca"]);
+      await waitForRowNames(frame, ["test-expired", "test-expiring", "test", "test-ca"]);
 
       // The Expired tile lists only the expired certificate; Total clears it.
       await clickCertTile(frame, "expired");
-      expect(await listRowNames(frame)).toEqual(["test-expired"]);
+      await waitForRowNames(frame, ["test-expired"]);
       await clickCertTile(frame, "total");
 
-      // Search by a DNS name finds only the matching certificate.
+      // Search by a DNS name finds only the matching certificate (the box is debounced).
       await searchList(frame, "expiring.example.com");
-      expect(await listRowNames(frame)).toEqual(["test-expiring"]);
+      await waitForRowNames(frame, ["test-expiring"]);
       await searchList(frame, "");
     });
   },
