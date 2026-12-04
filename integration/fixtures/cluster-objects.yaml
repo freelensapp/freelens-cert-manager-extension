@@ -6,3 +6,36 @@ metadata:
   name: test
 spec:
   selfSigned: {}
+---
+# For the Delete (cascade) partial-failure test of issue #10: a policy that
+# refuses to delete the Secret cascade-tls, so the cascade deletes the
+# Certificate but leaves the Secret. The session removes the policy on teardown
+# (it is cluster-scoped, so the CRD deletion does not).
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicy
+metadata:
+  name: cert-manager-ext-test-deny-secret-delete
+spec:
+  failurePolicy: Fail
+  matchConstraints:
+    resourceRules:
+    - apiGroups:
+      - ""
+      apiVersions:
+      - v1
+      operations:
+      - DELETE
+      resources:
+      - secrets
+  validations:
+  - expression: '!(request.name == ''cascade-tls'' && request.namespace == ''integration-tests'')'
+    message: the Secret cascade-tls may not be deleted
+---
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicyBinding
+metadata:
+  name: cert-manager-ext-test-deny-secret-delete
+spec:
+  policyName: cert-manager-ext-test-deny-secret-delete
+  validationActions:
+  - Deny
