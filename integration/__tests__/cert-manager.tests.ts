@@ -39,6 +39,7 @@ import {
   waitForDetailsValue,
   waitForMenuItem,
   waitForRowNames,
+  waitForRowOrder,
 } from "./extension-helpers";
 
 import type { Frame } from "playwright";
@@ -333,8 +334,10 @@ describe.skipIf(!(await appReady({ cluster: true })))(
       await openListPage(frame, "cert-manager-certificates");
 
       // Validity ascending: expired, soonest to expire, latest, then no notAfter.
+      // The Certificates of the other tests have no notAfter either, so only the
+      // order of these four is checked.
       await sortByColumn(frame, "Validity");
-      await waitForRowNames(frame, ["test-expired", "test-expiring", "test", "test-ca"]);
+      await waitForRowOrder(frame, ["test-expired", "test-expiring", "test", "test-ca"]);
 
       // The Expired tile lists only the expired certificate; Total clears it.
       await clickCertTile(frame, "expired");

@@ -973,6 +973,26 @@ export async function waitForRowNames(frame: Frame, expected: string[]) {
 }
 
 /**
+ * Waits until the given names appear in the list in this order. Rows of other
+ * objects, such as the fixtures of other tests, may sit anywhere around them.
+ */
+export async function waitForRowOrder(frame: Frame, expected: string[]) {
+  const deadline = Date.now() + viewTimeout.timeout;
+  let names: string[] = [];
+
+  while (Date.now() < deadline) {
+    names = (await listRowNames(frame)).filter((name) => expected.includes(name));
+    if (names.length === expected.length && names.every((name, i) => name === expected[i])) {
+      return;
+    }
+
+    await new Promise((resolve) => setTimeout(resolve, 300));
+  }
+
+  throw new Error(`The rows [${expected.join(", ")}] are listed as [${names.join(", ")}]`);
+}
+
+/**
  * Sorts the list by the column with the given header title (one click, which
  * sorts ascending).
  */
