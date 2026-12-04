@@ -198,7 +198,13 @@ Every action on an existing object, except Edit YAML, asks first:
 - **Delete (cascade)**, on a Certificate, deletes it and then the Secret it
   names.
 - **Delete (stuck)**, on an Order that is not `valid` or `ready` or a Challenge
-  that is not `valid`, deletes it, so that cert-manager tries again.
+  that is not `valid`. Its dialog says what deletion does in that state: a
+  `pending` or `processing` Order, and a Challenge under an Order that is still
+  working, are recreated by cert-manager, so it offers **Delete**; a failed
+  Order (`invalid`, `expired` or `errored`), or a Challenge of one, restarts
+  nothing, so when the Order belongs to a Certificate it offers **Open
+  Certificate** instead, to Force Renew there. A deleted Challenge can wait in
+  `Terminating` until its solver resources are cleaned up.
 - **Edit YAML**, on all six kinds, opens the metadata and the spec of the object
   in an editor and saves them with an update.
 - **Create**, the + button of a list: Certificates opens a wizard of two steps,

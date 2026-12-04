@@ -1,6 +1,7 @@
 /**
  * Author: Maifee Ul Asad <maifeeulasad@gmail.com>
  * Co-Author: Claude Sonnet 4.6 <noreply@anthropic.com>
+ * Co-Author: Claude Opus 4.8 <noreply@anthropic.com>
  */
 
 import { Renderer } from "@freelensapp/extensions";
@@ -111,7 +112,7 @@ export function CertificateDetails({ object: cert }: Props) {
         </Renderer.Component.DrawerItem>
       )}
 
-      <X509Details secretName={spec.secretName} namespace={cert.getNs()} />
+      <X509Details secretName={spec.secretName} namespace={cert.getNs()} revision={status.revision} />
     </>
   );
 }

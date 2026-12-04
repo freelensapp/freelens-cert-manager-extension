@@ -1,10 +1,16 @@
 /**
  * Author: Maifee Ul Asad <maifeeulasad@gmail.com>
  * Co-Author: Claude Sonnet 4.6 <noreply@anthropic.com>
+ * Co-Author: Claude Opus 4.8 <noreply@anthropic.com>
  *
  * Fetches the cert-manager managed TLS Secret and parses the X.509 certificate
  * using @peculiar/x509 (browser-compatible). Shows Subject, SANs, Issuer,
  * Serial Number, Key algorithm, and SHA-256 fingerprint.
+ *
+ * The Secret is read by name with `secretsApi.get`, not through the shared
+ * `secretsStore` (which the extension does not watch, and which a refused list
+ * empties for every view). The read repeats when `status.revision` changes, so
+ * a renewal updates the panel whether the drawer is open or closed.
  */
 
 import { Renderer } from "@freelensapp/extensions";
@@ -22,17 +28,11 @@ interface X509Info {
 
 async function parseSecret(secretName: string, namespace: string): Promise<X509Info | null> {
   try {
-    const store = Renderer.K8sApi.secretsStore;
-    // Find from cached store first; fall back to API fetch
-    let secret = store.items.find((s) => s.getName() === secretName && s.getNs() === namespace);
-    if (!secret) {
-      await store.loadAll({ namespaces: [namespace] });
-      secret = store.items.find((s) => s.getName() === secretName && s.getNs() === namespace);
-    }
-    if (!secret) return null;
-
-    const rawData = (secret as unknown as { data?: Record<string, string> }).data;
-    const tlsCrt = rawData?.["tls.crt"];
+    // Read the one Secret by name. A refused read rejects here and the catch
+    // returns null, so the panel shows no X.509 section and nothing else — no
+    // Secret list, no notification, no effect on any shared store.
+    const secret = await Renderer.K8sApi.secretsApi.get({ name: secretName, namespace });
+    const tlsCrt = secret?.data?.["tls.crt"];
     if (!tlsCrt) return null;
 
     // tls.crt is base64(PEM) — decode once to get the PEM text, then parse.
@@ -81,19 +81,37 @@ function Fingerprint({ value }: { value: string }) {
 interface Props {
   secretName: string | undefined;
   namespace: string | undefined;
+  /**
+   * `status.revision` of the Certificate. cert-manager increments it after it
+   * writes the new certificate to the Secret, so re-reading on it reflects the
+   * current Secret; `Issuing` flips earlier and would read the old one.
+   */
+  revision: number | undefined;
 }
 
-export function X509Details({ secretName, namespace }: Props) {
+export function X509Details({ secretName, namespace, revision }: Props) {
   const [info, setInfo] = useState<X509Info | null>(null);
   const [loading, setLoading] = useState(false);
 
   useEffect(() => {
     if (!secretName || !namespace) return;
+    // The flag lives inside the effect, not in a useRef: StrictMode's first
+    // cleanup drops only its own run, and a read superseded by a revision
+    // change (whose reply may land later) is ignored, so a late older reply
+    // never overwrites a newer one.
+    let active = true;
     setLoading(true);
     parseSecret(secretName, namespace)
-      .then(setInfo)
-      .finally(() => setLoading(false));
-  }, [secretName, namespace]);
+      .then((result) => {
+        if (active) setInfo(result);
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [secretName, namespace, revision]);
 
   if (!secretName) return null;
   if (loading) {
