@@ -833,6 +833,28 @@ export async function waitForCondition(resource: string, name: string, type: str
 }
 
 /**
+ * Patches a resource in the namespace of the test objects, its status
+ * subresource when `status` is set, with a strategic merge.
+ */
+export function patchResource(resource: string, name: string, patch: object, { status = false } = {}) {
+  const args = ["patch", resource, name, "-n", testNamespace];
+
+  if (status) {
+    args.push("--subresource=status");
+  }
+
+  args.push("--type=merge", "-p", JSON.stringify(patch));
+  kubectl(...args);
+}
+
+/**
+ * The uid of a resource in the namespace of the test objects.
+ */
+export function resourceUid(resource: string, name: string): string {
+  return kubectl("get", resource, name, "-n", testNamespace, "-o", "jsonpath={.metadata.uid}").trim();
+}
+
+/**
  * Closes the details drawer if it is open: a click on a row toggles it.
  */
 async function closeDetails(frame: Frame) {
