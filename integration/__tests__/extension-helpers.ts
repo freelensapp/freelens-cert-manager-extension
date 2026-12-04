@@ -782,8 +782,10 @@ function deleteTestPolicies() {
  * once they are established, the test objects.
  */
 export function setUpCluster() {
-  kubectl("delete", "namespace", testNamespace, "--ignore-not-found", "--wait");
+  // Remove the policy first: it denies deleting the cascade-tls Secret, so the
+  // namespace would otherwise stay Terminating and the wait would time out.
   deleteTestPolicies();
+  kubectl("delete", "namespace", testNamespace, "--ignore-not-found", "--wait");
   deleteCertManagerCrds();
 
   // The CRDs of cert-manager, with the schema of its ACME solvers, are larger
@@ -827,9 +829,11 @@ function applyFixture(file: string, ...args: string[]) {
  */
 export function tearDownCluster() {
   try {
+    // The policy goes first: it denies deleting the cascade-tls Secret, so the
+    // namespace would otherwise stay Terminating and the wait would time out.
+    deleteTestPolicies();
     kubectl("delete", "namespace", testNamespace, "--ignore-not-found", "--wait");
   } finally {
-    deleteTestPolicies();
     deleteCertManagerCrds();
   }
 }
