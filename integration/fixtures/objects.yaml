@@ -82,3 +82,41 @@ spec:
   token: test-token
   type: HTTP-01
   url: https://acme.example.com/challenge/test
+---
+# Extra Certificates for the search, sort and tile tests of issue #11. The
+# session patches their status (notAfter, Ready), since no controller runs.
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: test-expired
+spec:
+  secretName: test-expired-tls
+  dnsNames:
+  - expired.example.com
+  issuerRef:
+    name: test-issuer
+    kind: Issuer
+---
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: test-expiring
+spec:
+  secretName: test-expiring-tls
+  dnsNames:
+  - expiring.example.com
+  issuerRef:
+    name: test-issuer
+    kind: Issuer
+---
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: test-ca
+spec:
+  secretName: test-ca-tls
+  dnsNames:
+  - ca.example.com
+  issuerRef:
+    name: test-issuer
+    kind: Issuer

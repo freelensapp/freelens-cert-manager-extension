@@ -42,6 +42,7 @@ function computeCounts(certs: Certificate[], now: number): Counts {
 }
 
 interface TileProps {
+  tile: CertTile;
   value: number;
   label: string;
   color: string;
@@ -49,10 +50,11 @@ interface TileProps {
   onClick: () => void;
 }
 
-function Tile({ value, label, color, pressed, onClick }: TileProps) {
+function Tile({ tile, value, label, color, pressed, onClick }: TileProps) {
   return (
     <button
       type="button"
+      data-testid={`cert-health-tile-${tile}`}
       aria-pressed={pressed}
       onClick={onClick}
       style={{
@@ -124,6 +126,7 @@ export function CertHealthSummary({ store, active = "total", onSelect }: Props) 
         .map(({ tile, value, label, color }) => (
           <Tile
             key={tile}
+            tile={tile}
             value={value}
             label={label}
             color={color}

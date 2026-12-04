@@ -758,6 +758,35 @@ export function setUpCluster() {
       '{"status":{"state":"pending"}}',
     );
   }
+
+  // The search, sort and tile tests of issue #11 read the Certificates'
+  // validity and readiness, which only the status carries. No controller runs,
+  // so write them: test-expired is past, test-expiring is within 30 days, test
+  // is far ahead, and test-ca is not Ready and has no notAfter (sorts last).
+  const day = 86_400_000;
+  const at = (days: number) => new Date(Date.now() + days * day).toISOString();
+  const ready = (status: string) => [
+    { type: "Ready", status, reason: "Test", message: "set by the integration test", lastTransitionTime: at(0) },
+  ];
+  const certStatuses: Record<string, object> = {
+    test: { notAfter: at(365), conditions: ready("True") },
+    "test-expired": { notAfter: at(-2), conditions: ready("True") },
+    "test-expiring": { notAfter: at(10), conditions: ready("True") },
+    "test-ca": { conditions: ready("False") },
+  };
+  for (const [name, status] of Object.entries(certStatuses)) {
+    kubectl(
+      "patch",
+      "certificate",
+      name,
+      "-n",
+      testNamespace,
+      "--subresource=status",
+      "--type=merge",
+      "-p",
+      JSON.stringify({ status }),
+    );
+  }
 }
 
 /**
@@ -865,6 +894,42 @@ export async function openListPage(frame: Frame, pageId: string, objectName = te
   await expectNoErrorPage(frame.locator("main"), "The list page");
 
   return row;
+}
+
+/**
+ * The names in the rows of the list, in their current order (the first cell
+ * after the checkbox is the name).
+ */
+export async function listRowNames(frame: Frame): Promise<string[]> {
+  await frame.locator(".TableRow").first().waitFor(viewTimeout);
+
+  return frame
+    .locator(".TableRow")
+    .evaluateAll((rows) =>
+      rows.map((row) => row.querySelector(".TableCell:not(.checkbox)")?.textContent?.trim() ?? ""),
+    );
+}
+
+/**
+ * Sorts the list by the column with the given header title (one click, which
+ * sorts ascending).
+ */
+export async function sortByColumn(frame: Frame, title: string) {
+  await frame.locator(".TableHead .TableCell").filter({ hasText: title }).first().click();
+}
+
+/**
+ * Clicks a tile of the Certificates health summary, by its CertTile id.
+ */
+export async function clickCertTile(frame: Frame, tile: string) {
+  await frame.getByTestId(`cert-health-tile-${tile}`).click();
+}
+
+/**
+ * Types into the list's search box (an empty string clears it).
+ */
+export async function searchList(frame: Frame, text: string) {
+  await frame.locator(".SearchInput input").fill(text);
 }
 
 /**

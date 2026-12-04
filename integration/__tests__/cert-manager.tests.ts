@@ -14,6 +14,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import {
   appReady,
   certManagerVersion,
+  clickCertTile,
   clickMenuItem,
   confirmDialog,
   connectApp,
@@ -23,11 +24,14 @@ import {
   expectDetailsApiVersion,
   expectToolbarIconOnly,
   installExtension,
+  listRowNames,
   openDetails,
   openKindCluster,
   openListPage,
   openRowMenu,
+  searchList,
   setUpCluster,
+  sortByColumn,
   tearDownCluster,
   waitForCondition,
   waitForMenuItem,
@@ -253,6 +257,24 @@ describe.skipIf(!(await appReady({ cluster: true })))(
       await clickMenuItem(frame, menu, "Deny");
       await confirmDialog(frame, "Deny");
       await waitForCondition("certificaterequest", "test-deny", "Denied");
+    });
+
+    it("sorts by Validity, filters by the Expired tile, and searches DNS names", async () => {
+      await openListPage(frame, "cert-manager-certificates");
+
+      // Validity ascending: expired, soonest to expire, latest, then no notAfter.
+      await sortByColumn(frame, "Validity");
+      expect(await listRowNames(frame)).toEqual(["test-expired", "test-expiring", "test", "test-ca"]);
+
+      // The Expired tile lists only the expired certificate; Total clears it.
+      await clickCertTile(frame, "expired");
+      expect(await listRowNames(frame)).toEqual(["test-expired"]);
+      await clickCertTile(frame, "total");
+
+      // Search by a DNS name finds only the matching certificate.
+      await searchList(frame, "expiring.example.com");
+      expect(await listRowNames(frame)).toEqual(["test-expiring"]);
+      await searchList(frame, "");
     });
   },
 );
