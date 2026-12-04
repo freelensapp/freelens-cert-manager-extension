@@ -80,6 +80,24 @@ describe("runCertificateCascadeDelete", () => {
     );
   });
 
+  it("shows the Kubernetes Status message instead of an empty HTTP/2 statusText", async () => {
+    const deps = makeDeps({
+      deleteSecretResponse: vi.fn<CertificateCascadeDeps["deleteSecretResponse"]>().mockResolvedValue({
+        ok: false,
+        status: 422,
+        statusText: "",
+        message: "admission webhook denied the request: secrets may not be deleted",
+      }),
+    });
+
+    await runCertificateCascadeDelete(ref, deps);
+
+    expect(deps.notifyError).toHaveBeenCalledWith(
+      expect.stringContaining('its Secret "app-tls" was not deleted: admission webhook denied the request'),
+    );
+    expect(deps.notifyError).not.toHaveBeenCalledWith(expect.stringContaining("(HTTP 422 )"));
+  });
+
   it("notifies when the Secret delete request itself throws", async () => {
     const deps = makeDeps({
       deleteSecretResponse: vi

@@ -18,6 +18,8 @@ export interface SecretDeleteResponse {
   ok: boolean;
   status: number;
   statusText: string;
+  /** The Kubernetes Status `message` from the response body, when it has one. */
+  message?: string;
 }
 
 export interface CertificateCascadeDeps {
@@ -51,7 +53,11 @@ export async function runCertificateCascadeDelete(
   try {
     const res = await deps.deleteSecretResponse();
     if (!res.ok && res.status !== 404) {
-      deps.notifyError(`${stayed} (HTTP ${res.status} ${res.statusText}).`);
+      // Prefer the Status message (statusText is empty over HTTP/2).
+      const detail = res.message
+        ? `: ${res.message}`
+        : ` (HTTP ${res.status}${res.statusText ? ` ${res.statusText}` : ""})`;
+      deps.notifyError(`${stayed}${detail}.`);
     }
   } catch (err) {
     deps.notifyError(`${stayed}: ${errorMessage(err)}.`);

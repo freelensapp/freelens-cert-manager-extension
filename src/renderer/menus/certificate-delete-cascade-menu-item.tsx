@@ -47,14 +47,24 @@ export function CertificateDeleteCascadeMenuItem({ object: cert, toolbar }: Prop
             deleteCertificate: async () => {
               await (Certificate.getStore() as CertificateStore).api.delete({ name, namespace: ns });
             },
-            deleteSecretResponse: () => {
+            deleteSecretResponse: async () => {
               const cluster = Renderer.Catalog.getActiveCluster();
               if (!cluster) throw new Error("No active cluster");
-              return Renderer.K8sApi.KubeJsonApi.forCluster(cluster.id).getResponse(
+              const res = await Renderer.K8sApi.KubeJsonApi.forCluster(cluster.id).getResponse(
                 `/api/v1/namespaces/${ns}/secrets/${secretName}`,
                 undefined,
                 { method: "DELETE" },
               );
+              // On a refusal the body is a Kubernetes Status whose message says why.
+              let message: string | undefined;
+              if (!res.ok && res.status !== 404) {
+                try {
+                  message = ((await res.json()) as { message?: string } | null)?.message;
+                } catch {
+                  // no readable body
+                }
+              }
+              return { ok: res.ok, status: res.status, statusText: res.statusText, message };
             },
             notifyError: (message) => Renderer.Component.Notifications.error(message),
           },
