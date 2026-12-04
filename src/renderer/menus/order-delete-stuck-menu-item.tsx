@@ -1,16 +1,22 @@
 /**
  * Author: Maifee Ul Asad <maifeeulasad@gmail.com>
  * Co-Author: Claude Sonnet 4.6 <noreply@anthropic.com>
+ * Co-Author: Claude Opus 4.8 <noreply@anthropic.com>
  *
  * "Delete (stuck)" menu item for ACME Orders.
- * Orders can get stuck in a non-valid state when ACME challenge validation
- * fails or times out. Deleting a stuck Order causes cert-manager to retry
- * the issuance from scratch.
+ * It appears for an Order that is not `valid` or `ready`. The dialog follows
+ * the state: deleting a `pending` or `processing` Order makes cert-manager
+ * create a new one, while deleting a failed Order (`invalid`, `expired`,
+ * `errored`) restarts nothing — so for a failed Order owned by a
+ * CertificateRequest the dialog instead opens its Certificate, where Force
+ * Renew starts a new attempt.
  */
 
 import { type Common, Renderer } from "@freelensapp/extensions";
 import { Order } from "../../common/api";
-import { acmeStateLabel, getOrderStatus } from "../../common/api/accessors";
+import { getOrderStatus } from "../../common/api/accessors";
+import { planOrderStuckDelete } from "./delete-stuck";
+import { openStuckDeleteDialog } from "./stuck-delete-dialog";
 
 import type { OrderStore } from "../../common/api";
 
@@ -25,18 +31,16 @@ export function OrderDeleteStuckMenuItem({ object: order, toolbar }: Props) {
   function handleDelete() {
     const ns = order.getNs();
     const name = order.getName();
+    const plan = planOrderStuckDelete(order);
 
-    Renderer.Component.ConfirmDialog.open({
-      message: `Delete stuck Order "${name}" in namespace "${ns}" (state: ${acmeStateLabel(state)})?\n\ncert-manager will retry issuance from scratch.`,
-      labelOk: "Delete",
-      ok: async () => {
-        try {
-          const api = (Order.getStore() as OrderStore).api;
-          await api.delete({ name, namespace: ns });
-        } catch (err) {
-          console.error(`[cert-manager] delete Order failed for ${ns}/${name}:`, err);
-        }
-      },
+    openStuckDeleteDialog(plan, async () => {
+      try {
+        const api = (Order.getStore() as OrderStore).api;
+        await api.delete({ name, namespace: ns });
+      } catch (err) {
+        // Reporting a refused delete to the user is issue #10.
+        console.error(`[cert-manager] delete Order failed for ${ns}/${name}:`, err);
+      }
     });
   }
 

@@ -28,9 +28,11 @@ import {
   openListPage,
   openRowMenu,
   patchResource,
+  resourceUid,
   setUpCluster,
   tearDownCluster,
   waitForCondition,
+  waitForDetailsItem,
   waitForDetailsValue,
   waitForMenuItem,
 } from "./extension-helpers";
@@ -283,6 +285,44 @@ describe.skipIf(!(await appReady({ cluster: true })))(
 
       await openDetails(frame, reopened, "SHA-256 Fingerprint");
       expect(await detailsItemValue(frame, "SHA-256 Fingerprint").textContent()).toBe(renewedFingerprint);
+    });
+
+    it("opens the Certificate for a failed Order's Delete (stuck), and deletes a pending one", async () => {
+      // Make test-stuck a failed Order of Certificate "stuck": own it by a real
+      // CertificateRequest (so the garbage collector keeps it), then set invalid.
+      patchResource("order", "test-stuck", {
+        metadata: {
+          ownerReferences: [
+            {
+              apiVersion: "cert-manager.io/v1",
+              kind: "CertificateRequest",
+              name: "stuck-1",
+              uid: resourceUid("certificaterequest", "stuck-1"),
+            },
+          ],
+        },
+      });
+      patchResource("order", "test-stuck", { status: { state: "invalid" } }, { status: true });
+
+      // Its Delete (stuck) offers Open Certificate, which opens the Certificate and deletes nothing.
+      const stuckRow = await openListPage(frame, "cert-manager-orders", "test-stuck");
+      const stuckMenu = await openRowMenu(frame, stuckRow);
+
+      await clickMenuItem(frame, stuckMenu, "Delete (stuck)");
+      await confirmDialog(frame, "Open Certificate");
+      await waitForDetailsItem(frame, "Secret Name");
+      expect(await detailsItemValue(frame, "Secret Name").textContent()).toBe("stuck-tls");
+
+      // The Order is still there.
+      await openListPage(frame, "cert-manager-orders", "test-stuck");
+
+      // A pending Order (the base `test`) is deleted.
+      const pendingRow = await openListPage(frame, "cert-manager-orders");
+      const pendingMenu = await openRowMenu(frame, pendingRow);
+
+      await clickMenuItem(frame, pendingMenu, "Delete (stuck)");
+      await confirmDialog(frame, "Delete");
+      await pendingRow.waitFor({ state: "detached", timeout: 60_000 });
     });
   },
 );

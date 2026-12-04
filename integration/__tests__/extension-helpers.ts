@@ -867,6 +867,13 @@ export async function waitForDetailsValue(frame: Frame, itemName: string, expect
 }
 
 /**
+ * The uid of a resource in the namespace of the test objects.
+ */
+export function resourceUid(resource: string, name: string): string {
+  return kubectl("get", resource, name, "-n", testNamespace, "-o", "jsonpath={.metadata.uid}").trim();
+}
+
+/**
  * Closes the details drawer if it is open: a click on a row toggles it.
  */
 async function closeDetails(frame: Frame) {
