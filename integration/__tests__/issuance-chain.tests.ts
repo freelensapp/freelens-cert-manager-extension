@@ -14,6 +14,7 @@ import {
   certManagerVersion,
   connectApp,
   detailsDrawer,
+  detailsItemValue,
   disconnectKindCluster,
   installExtension,
   openKindCluster,
@@ -133,5 +134,49 @@ describe.skipIf(!(await appReady({ cluster: true })))(`issuance chain with cert-
         .first()
         .waitFor({ timeout: 60 * 1000 });
     }
+  });
+
+  it("explains a stuck not-Ready Certificate by quoting the failed Challenge", async () => {
+    // Drive the chain to a failed ACME issuance: the request is approved and
+    // pending, its Order is invalid, and its Challenge failed with a reason.
+    patchResource(
+      "certificaterequest",
+      "chain-1",
+      {
+        status: {
+          conditions: [
+            { type: "Approved", status: "True", reason: "ApprovedByTest", lastTransitionTime: "2026-06-01T00:00:00Z" },
+            {
+              type: "Ready",
+              status: "False",
+              reason: "Pending",
+              message: "Waiting on order",
+              lastTransitionTime: "2026-06-01T00:00:00Z",
+            },
+          ],
+        },
+      },
+      { status: true },
+    );
+    patchResource(
+      "order",
+      "chain-order",
+      { status: { state: "invalid", reason: 'order is in "invalid" state: ' } },
+      { status: true },
+    );
+    patchResource(
+      "challenge",
+      "chain-chal",
+      { status: { state: "invalid", reason: "DNS problem: NXDOMAIN looking up A for chain.example.com" } },
+      { status: true },
+    );
+
+    const row = await openListPage(frame, "cert-manager-certificates", "chain");
+
+    await row.locator(".TableCell:not(.checkbox)").first().click();
+    await waitForDetailsItem(frame, "Failed at");
+
+    expect(await detailsItemValue(frame, "Failed at").textContent()).toContain("Challenge");
+    expect(await detailsItemValue(frame, "Reported").textContent()).toContain("DNS problem: NXDOMAIN");
   });
 });
