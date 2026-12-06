@@ -12,16 +12,30 @@
 import { Renderer } from "@freelensapp/extensions";
 import { observer } from "mobx-react";
 import { useEffect, useState } from "react";
-import { Certificate, CertificateRequest, Challenge, Order } from "../../common/api";
+import { Certificate, CertificateRequest, Challenge, ClusterIssuer, Issuer, Order } from "../../common/api";
 import {
   acmeStateLabel,
+  getCertReqStatus,
+  getCertSpec,
+  getCertStatus,
   getChallengeStatus,
   getOrderStatus,
   isCertReady,
   isCertReqApproved,
   isCertReqDenied,
   isCertReqReady,
+  isClusterIssuerReady,
+  isIssuerReady,
 } from "../../common/api/accessors";
+import {
+  type CertFacts,
+  type Explanation,
+  explainIssuance,
+  type IssuanceInput,
+  type IssuanceStep,
+  type OrderFacts,
+  type RequestFacts,
+} from "./explain-issuance";
 import {
   buildIssuanceChain,
   CHAIN_KINDS,
@@ -121,6 +135,71 @@ function toNode(kind: ChainKind, obj: AnyObj): ChainNode {
   };
 }
 
+function issuerSelfLink(kind: string, ns: string, name: string): string {
+  return kind === "ClusterIssuer"
+    ? `/apis/cert-manager.io/v1/clusterissuers/${name}`
+    : `/apis/cert-manager.io/v1/namespaces/${ns}/issuers/${name}`;
+}
+
+/**
+ * Builds the raw facts of the chain for explainIssuance: the Certificate, the
+ * request at revision+1 and, under it, the Order with its Challenges, matched
+ * by uid. The issuer, when its group is cert-manager.io's and its store is
+ * readable, comes from issuerFacts.
+ */
+function issuanceInput(
+  cert: AnyObj,
+  ns: string,
+  requests: AnyObj[],
+  orders: AnyObj[],
+  challenges: AnyObj[],
+  issuer: IssuanceInput["issuer"],
+  unreadable: IssuanceInput["unreadable"],
+): IssuanceInput {
+  const certStatus = getCertStatus(cert);
+  const certificate: CertFacts = {
+    revision: certStatus.revision,
+    lastFailureTime: certStatus.lastFailureTime,
+    failedIssuanceAttempts: certStatus.failedIssuanceAttempts,
+    conditions: certStatus.conditions ?? [],
+    selfLink: certSelfLink(ns, cert.getName()),
+  };
+
+  const certUid = cert.getId();
+  const targetRevision = (certificate.revision ?? 0) + 1;
+  const requestObj = requests.find((r) => ownerUids(r).includes(certUid) && revisionOf(r) === targetRevision);
+
+  let request: RequestFacts | undefined;
+  let order: OrderFacts | undefined;
+
+  if (requestObj) {
+    const reqStatus = getCertReqStatus(requestObj);
+    request = {
+      conditions: reqStatus.conditions ?? [],
+      failureTime: reqStatus.failureTime,
+      selfLink: certReqSelfLink(ns, requestObj.getName()),
+    };
+
+    const orderObj = orders.find((o) => ownerUids(o).includes(requestObj.getId()));
+    if (orderObj) {
+      const orderStatus = getOrderStatus(orderObj);
+      order = {
+        state: orderStatus.state,
+        reason: orderStatus.reason,
+        selfLink: orderSelfLink(ns, orderObj.getName()),
+        challenges: challenges
+          .filter((ch) => ownerUids(ch).includes(orderObj.getId()))
+          .map((ch) => {
+            const s = getChallengeStatus(ch);
+            return { state: s.state, reason: s.reason, selfLink: challengeSelfLink(ns, ch.getName()) };
+          }),
+      };
+    }
+  }
+
+  return { certificate, request, order, issuer, unreadable };
+}
+
 function ChainLink({ node, current }: { node: ChainNode; current: boolean }) {
   if (current) {
     return <span style={{ fontWeight: 600 }}>{node.name}</span>;
@@ -142,6 +221,61 @@ function ChainLink({ node, current }: { node: ChainNode; current: boolean }) {
     >
       {node.name}
     </button>
+  );
+}
+
+const STATE_LABEL: Record<Explanation["state"], string> = {
+  failed: "Failed at",
+  blocked: "Blocked at",
+  waiting: "Waiting at",
+};
+
+function StepLink({ step, link }: { step: IssuanceStep; link: string }) {
+  return (
+    <button
+      type="button"
+      onClick={() => Renderer.Navigation.showDetails(link, false)}
+      style={{
+        background: "none",
+        border: "none",
+        padding: 0,
+        cursor: "pointer",
+        color: "var(--colorLink, #3d90ce)",
+        textDecoration: "underline",
+        font: "inherit",
+      }}
+    >
+      {step}
+    </button>
+  );
+}
+
+/** The "why is it stuck" rows, shown above the chain for a not-Ready Certificate. */
+function IssuanceExplanation({ explanation }: { explanation: Explanation }) {
+  return (
+    <>
+      <Renderer.Component.DrawerItem name={STATE_LABEL[explanation.state]}>
+        <StepLink step={explanation.step} link={explanation.link} />
+      </Renderer.Component.DrawerItem>
+
+      <Renderer.Component.DrawerItem name="Reported">
+        {explanation.reported ?? (explanation.pointToEvents ? "none reported — see its Events" : "none reported")}
+      </Renderer.Component.DrawerItem>
+
+      <Renderer.Component.DrawerItem name="Next step">{explanation.nextStep}</Renderer.Component.DrawerItem>
+
+      {explanation.lastFailureTime && (
+        <Renderer.Component.DrawerItem name="Last failure">
+          <Renderer.Component.LocaleDate date={explanation.lastFailureTime} />
+        </Renderer.Component.DrawerItem>
+      )}
+
+      {explanation.nextAttempt && (
+        <Renderer.Component.DrawerItem name="Next attempt">
+          <Renderer.Component.LocaleDate date={explanation.nextAttempt} /> (cert-manager default)
+        </Renderer.Component.DrawerItem>
+      )}
+    </>
   );
 }
 
@@ -197,6 +331,51 @@ export const IssuanceChain = observer(function IssuanceChain({ object, kind }: {
     // host's singletons, so a new drawer instance does not reload.
   }, [ns, servedKey]);
 
+  // The issuer, for the "why stuck" explanation on a not-Ready Certificate: only
+  // a cert-manager.io issuer group (empty or that) has an issuer object here.
+  const issuerRef = kind === "Certificate" ? getCertSpec(object).issuerRef : undefined;
+  const issuerGroup = issuerRef?.group ?? "";
+  const issuerModel =
+    issuerRef && (issuerGroup === "" || issuerGroup === "cert-manager.io")
+      ? issuerRef.kind === "ClusterIssuer"
+        ? (ClusterIssuer as unknown as { getStore: () => Store })
+        : (Issuer as unknown as { getStore: () => Store })
+      : undefined;
+  let issuerStore: Store | undefined;
+  if (issuerModel) {
+    try {
+      issuerStore = issuerModel.getStore();
+    } catch {
+      // not served
+    }
+  }
+  const [issuerFailed, setIssuerFailed] = useState(false);
+  const issuerKey = issuerRef ? `${issuerRef.kind}/${issuerRef.name}` : "";
+
+  useEffect(() => {
+    const store = issuerStore;
+    if (!store) return;
+    const abort = new AbortController();
+    let active = true;
+    let dispose: (() => void) | undefined;
+    const onLoadFailure = () => {
+      if (active) setIssuerFailed(true);
+    };
+    store
+      .loadAll({ namespaces: [ns], reqInit: { signal: abort.signal }, onLoadFailure })
+      .then(() => {
+        if (active && !abort.signal.aborted) dispose = store.subscribe({ abortController: abort, onLoadFailure });
+      })
+      .catch(() => {
+        // An aborted loadAll is not a failure.
+      });
+    return () => {
+      active = false;
+      abort.abort();
+      dispose?.();
+    };
+  }, [ns, issuerKey]);
+
   const sources = CHAIN_KINDS.reduce((acc, k) => {
     const store = stores[k];
     const nodes = store ? store.getAllByNs(ns).map((obj) => toNode(k, obj)) : [];
@@ -209,9 +388,43 @@ export const IssuanceChain = observer(function IssuanceChain({ object, kind }: {
   const steps = buildIssuanceChain(currentUid, sources);
   if (steps.length === 0) return null;
 
+  // Why a not-Ready Certificate is stuck. Only the Certificate panel shows it.
+  let explanation: Explanation | null = null;
+  if (kind === "Certificate" && !isCertReady(object)) {
+    let issuer: IssuanceInput["issuer"];
+    if (issuerStore && issuerRef && !issuerFailed) {
+      const candidates = issuerRef.kind === "ClusterIssuer" ? issuerStore.items : issuerStore.getAllByNs(ns);
+      const found = candidates.find((o) => o.getName() === issuerRef.name);
+      if (found) {
+        issuer = {
+          ready: issuerRef.kind === "ClusterIssuer" ? isClusterIssuerReady(found) : isIssuerReady(found),
+          readyMessage: readyMessage(found),
+          selfLink: issuerSelfLink(issuerRef.kind, ns, issuerRef.name),
+        };
+      }
+    }
+
+    explanation = explainIssuance(
+      issuanceInput(
+        object,
+        ns,
+        stores.CertificateRequest?.getAllByNs(ns) ?? [],
+        stores.Order?.getAllByNs(ns) ?? [],
+        stores.Challenge?.getAllByNs(ns) ?? [],
+        issuer,
+        {
+          order: sources.Order.served && !sources.Order.readable,
+          challenge: sources.Challenge.served && !sources.Challenge.readable,
+        },
+      ),
+      Date.now(),
+    );
+  }
+
   return (
     <>
       <Renderer.Component.DrawerTitle>Issuance</Renderer.Component.DrawerTitle>
+      {explanation && <IssuanceExplanation explanation={explanation} />}
       {steps.map((step) =>
         "unavailable" in step ? (
           <Renderer.Component.DrawerItem key={`${step.kind}-unavailable`} name={KIND_LABEL[step.kind]}>
