@@ -31,11 +31,13 @@ what is stuck, and edit an object as YAML.
 
 ![The Certificates of a cluster, with their health and the time they have left, dark theme](assets/screenshots/certificates.png)
 
-![The details of a Certificate, with the X.509 data read from its Secret, dark theme](assets/screenshots/certificate-details.png)
+![The details of a Certificate, with the X.509 data read from its Secret and the chain of its issuance, dark theme](assets/screenshots/certificate-details.png)
+
+![A Certificate that is not Ready: its Issuance section names the step it is blocked at, quotes what cert-manager reported and links the objects of the issuance, dark theme](assets/screenshots/certificate-stuck.png)
 
 ![The menu of a Certificate, with Force Renew and Delete (cascade) next to the items of Freelens, dark theme](assets/screenshots/certificate-menu.png)
 
-![A stuck ACME Challenge, with the reason reported by cert-manager and its events, dark theme](assets/screenshots/challenge-details.png)
+![A stuck ACME Challenge, with the reason reported by cert-manager and the chain of its issuance, dark theme](assets/screenshots/challenge-details.png)
 
 ## Authors
 
