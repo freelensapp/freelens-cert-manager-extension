@@ -26,7 +26,11 @@ export interface CertificateStatus {
   // the Secret. `Issuing` flips to True earlier, before the Secret is updated,
   // so re-reading on `revision` (not on `Issuing`) reflects the current Secret.
   revision?: number;
-  conditions?: Array<{ type: string; status: string; message?: string }>;
+  // The last issuance failure and how many have failed in a row, for the
+  // "why is it stuck" explanation and the next-attempt time it computes.
+  lastFailureTime?: string;
+  failedIssuanceAttempts?: number;
+  conditions?: Array<{ type: string; status: string; reason?: string; message?: string; lastTransitionTime?: string }>;
 }
 
 export class Certificate extends Renderer.K8sApi.LensExtensionKubeObject<

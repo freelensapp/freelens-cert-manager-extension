@@ -22,9 +22,10 @@ The extension lives in the cluster sidebar under **Cert Manager**:
 columns hidden. The Certificates page sums up the health of the certificates
 and shows how much of its validity each one has left; each summary tile filters
 the list to what it counts. The details read the issued certificate from its
-Secret and link the objects of an issuance to each other, and the menus ask for
-a new issuance, approve or deny a request, delete what is stuck, and edit an
-object as YAML.
+Secret and link the objects of an issuance to each other, and when a
+Certificate is not Ready they name the blocking step and quote what cert-manager
+reported. The menus ask for a new issuance, approve or deny a request, delete
+what is stuck, and edit an object as YAML.
 
 [Video Demo](https://github.com/user-attachments/assets/84c3de7e-81ca-43e1-8ed2-bd6dde19596d)
 

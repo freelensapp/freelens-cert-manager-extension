@@ -18,7 +18,7 @@ export interface CertificateRequestSpec {
 
 export interface CertificateRequestStatus {
   failureTime?: string;
-  conditions?: Array<{ type: string; status: string; message?: string }>;
+  conditions?: Array<{ type: string; status: string; reason?: string; message?: string }>;
 }
 
 export class CertificateRequest extends Renderer.K8sApi.LensExtensionKubeObject<
