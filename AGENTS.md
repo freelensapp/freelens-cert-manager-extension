@@ -18,9 +18,9 @@ its Secret, delete a stuck Order or Challenge, and edit an object as YAML.
 - **Language**: TypeScript 7.x
 - **Runtime**: Freelens >= 2.1.0 (extension API v2, `engines.freelens: ^2.1.0`).
   The host provides React 19, mobx 7, mobx-react 10 and Monaco at runtime.
-- **Toolchain**: Node.js 24.x, yq 4.x and cosign 3.x (`mise.toml` with
-  `mise.lock`; Node also in `.nvmrc`)
-- **Package manager**: pnpm 12.x (`packageManager`, run through corepack)
+- **Toolchain**: Node.js 24.x, pnpm 12.x, yq 4.x and cosign 3.x (`mise.toml`
+  with `mise.lock`; Node also in `.nvmrc`)
+- **Package manager**: pnpm 12.x (`packageManager`)
 - **Build**: Vite 8 (Rolldown), ES module bundles in `dist/`, with the layout
   of freelensapp/freelens-example-extension, the reference template of a v2
   extension
@@ -35,7 +35,16 @@ Renovate keeps them there, through the custom datasources in
 release of `@freelensapp/extensions`. A dependency added to `package.json`
 follows the Freelens catalog unless the catalog rule excludes it; one that
 Freelens does not have must be excluded there, or its lookup fails on the
-Dependency Dashboard. `mise.lock` pins a checksum and a URL per tool for all
+Dependency Dashboard. pnpm follows the pnpm of Freelens's `mise.toml`, both in
+`mise.toml` and in `packageManager`, which must stay equal. The workflows
+install pnpm with mise, not with Corepack, which Node no longer bundles from
+version 26. Whichever pnpm runs reads `packageManager` and switches itself to
+that version, whose integrity `pnpm-lock.yaml` pins under
+`packageManagerDependencies`, so a pnpm from mise of another version makes
+every CI job download pnpm a second time. `packageManager` carries no Corepack
+hash (`+sha512.…`): Renovate updates the hash only from the digest of the new
+version, which a custom datasource does not have, and the update would fail
+with "no valid digest available". `mise.lock` pins a checksum and a URL per tool for all
 eight platforms; after changing `mise.toml`, run `mise lock` (not only
 `mise install`, which re-locks just the current platform).
 
