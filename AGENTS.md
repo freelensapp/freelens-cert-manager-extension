@@ -123,7 +123,7 @@ pnpm clean:all            # Clean everything (dist, dts, node_modules, tgz)
 
 ```text
 src/
-  main/index.ts                  # Main entry (Main.LensExtension): loads the preferences store
+  main/index.ts                  # Main entry (Main.LensExtension), empty: the extension works in the renderer
   renderer/index.tsx             # Renderer entry (Renderer.LensExtension): every registration
   renderer/pages/                # One list page per kind, and NotInstalled for a kind the cluster does not serve
   renderer/details/              # One details panel per kind
@@ -131,10 +131,9 @@ src/
   renderer/components/           # ErrorBoundary and its registration wrappers, ErrorPage, icons, ValidityBar,
                                  # CertHealthSummary, the Certificate wizard, X509Details, YamlEditorDialog with
                                  # its page-level host, ResourceLink
-  renderer/preferences/          # The preference input and hint
+  renderer/hooks/                # useAccessReview, whether the user may do what a menu item or a button does
   renderer/stores/               # yamlEditorStore, the state of the shared Edit YAML dialog
   common/api/                    # Model, spec and status types of each kind, with tests, and the raw-data accessors
-  common/store/                  # CertManagerPreferencesStore, loaded by main and renderer
 test/freelens-extensions.ts      # Runtime stub of @freelensapp/extensions for Vitest
 environment-tests/               # Probes for the per-environment programs
 build/                           # Vite plugins: host modules, standard decorators, CSS module declarations
@@ -155,7 +154,7 @@ kind in `src/common/api/`: `certificate-v1.ts`, `certificate-request-v1.ts`,
 `issuer-v1.ts`, `cluster-issuer-v1.ts`, `order-v1.ts` and `challenge-v1.ts`,
 re-exported by `index.ts`. Although they are under `src/common/`, only the
 renderer imports them: a model extends a class of `Renderer`, which is
-`undefined` in main. Main imports `src/common/store/` and nothing else.
+`undefined` in main. Main imports none of them.
 
 The host reads the model's metadata from the class, through `static readonly`
 properties. The objects it hands to the extension, in a list, a details panel
@@ -280,8 +279,8 @@ gone from the Custom Resources tree.
 ## Renderer Components
 
 - The pages, panels and menu items are function components. The pages,
-  `CertHealthSummary`, the preference input and `YamlEditorDialogHost` are
-  `observer`s from `mobx-react`, which the build maps to the host's copy.
+  `CertHealthSummary` and `YamlEditorDialogHost` are `observer`s from
+  `mobx-react`, which the build maps to the host's copy.
 - Every page, details panel and menu item the extension registers renders
   inside an `ErrorBoundary` from `src/renderer/components/error-boundary.tsx`,
   the one of the template, a class component of the host's React with
@@ -383,8 +382,8 @@ mechanism; this is the list to check a change against.
   array returned as it is makes Electron write `Error sending from
   webContents:` and `Error sending from webFrameMain:` to stderr at every
   change of the store, outside the log of Freelens, and the message does not
-  reach the frames. `CertManagerPreferencesStore` has one boolean; a field that
-  is an object or an array returns `toJS(...)` of it, or a copy.
+  reach the frames. The extension has no store; one added later returns
+  `toJS(...)` of a field that is an object or an array, or a copy.
 - **No Node or Electron in renderer and common code.** They are `undefined` in
   the renderer. The build fails on an import, `pnpm type:check` on a global
   ("Process-specific settings").
@@ -716,7 +715,8 @@ the test needs. The other host modules are not stubbed: `react`, `mobx` and
 
 Vitest runs the development build of mobx, so a test that imports
 a class with `@observable` on a field without `accessor` fails when the class
-is defined; `src/common/store/preferences-store.test.ts` relies on that.
+is defined. The extension has no such class; one added later gets a test that
+imports it.
 
 The root `tsconfig.json` checks the tooling files. It has `checkJs`, so the
 Vite config and the build plugins are type-checked too; give their function
@@ -860,10 +860,9 @@ file is a session of its own on the one app, and fails on any error logged by
 either process:
 
 - `extensions.tests.ts` uninstalls whatever installation of the extension the
-  app has, installs this checkout in place from the Extensions page and opens
-  its preferences page, without changing the preference: the extension's tab
-  in the "Extensions" tab group shows the title and the checkbox label of its
-  `appPreferences` entry. It needs no cluster.
+  app has, installs this checkout in place from the Extensions page, and
+  checks that it installs and enables without logging an error. The extension
+  has no preferences page. It needs no cluster.
 - `cert-manager.tests.ts` opens the kind cluster with the CRDs of one
   cert-manager release and a test object of each kind, and clicks through the
   extension's views: for each of the six kinds, the list page shows a row for
