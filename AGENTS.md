@@ -128,8 +128,9 @@ src/
   renderer/pages/                # One list page per kind, and NotInstalled for a kind the cluster does not serve
   renderer/details/              # One details panel per kind
   renderer/menus/                # One file per menu item; ResourceEditYamlMenuItem is the Edit YAML of every kind
-  renderer/components/           # ErrorBoundary, icons, ValidityBar, CertHealthSummary, the Certificate wizard,
-                                 # X509Details, YamlEditorDialog with its page-level host, ResourceLink
+  renderer/components/           # ErrorBoundary and its registration wrappers, ErrorPage, icons, ValidityBar,
+                                 # CertHealthSummary, the Certificate wizard, X509Details, YamlEditorDialog with
+                                 # its page-level host, ResourceLink
   renderer/preferences/          # The preference input and hint
   renderer/stores/               # yamlEditorStore, the state of the shared Edit YAML dialog
   common/api/                    # Model, spec and status types of each kind, with tests, and the raw-data accessors
@@ -254,8 +255,9 @@ tests apply the CRDs of cert-manager v1.21.3 by default
    Cert Manager group (`parentId: "cert-manager"`), with its entry in
    `list-pages.test.tsx`.
 4. **The details panel** in `src/renderer/details/`, registered in
-   `kubeObjectDetailItems` with `Renderer.K8sApi.detailsFor`, inside an
-   `ErrorBoundary`, with only what the host does not show already.
+   `kubeObjectDetailItems` with `Renderer.K8sApi.detailsFor`, which the field
+   maps through `withDetailsErrorBoundary`, with only what the host does not
+   show already.
 5. **Menu items** in `src/renderer/menus/`, registered in `kubeObjectMenuItems`
    with `Renderer.K8sApi.menuItemFor`, only for what the resource supports. An
    action that changes the cluster asks first, with
@@ -280,14 +282,25 @@ gone from the Custom Resources tree.
 - The pages, panels and menu items are function components. The pages,
   `CertHealthSummary`, the preference input and `YamlEditorDialogHost` are
   `observer`s from `mobx-react`, which the build maps to the host's copy.
-- Every page and details panel renders inside an `ErrorBoundary` from
-  `src/renderer/components/error-boundary.tsx`, a class component of the host's
-  React, written inline where the registration is made, with the `name` of the
-  view. When a child throws while React renders it, the boundary shows
-  `[cert-manager] <name> crashed:` and the message in place of the view. Menu
-  items and the preference input have no boundary: an error they throw goes up
-  to the host's nearest one, which replaces the whole cluster view for a menu
-  item and the whole root window for a preference.
+- Every page, details panel and menu item the extension registers renders
+  inside an `ErrorBoundary` from `src/renderer/components/error-boundary.tsx`,
+  the one of the template, a class component of the host's React with
+  `getDerivedStateFromError` and `componentDidCatch`. It logs what its children
+  throw while React renders them with `extension.name` and the component stack,
+  and renders `ErrorPage` in place of a page or a panel, and nothing in place of
+  a menu item. With a `resetKey`, the `object` of a panel or a menu item, it
+  renders the children again when the host passes a new object. Without it, an
+  error goes up to the host's nearest boundary, which replaces the whole cluster
+  view.
+- The boundary is applied where the registrations are made: `clusterPages`,
+  `kubeObjectDetailItems` and `kubeObjectMenuItems` are mapped through
+  `withPageErrorBoundary`, `withDetailsErrorBoundary` and
+  `withMenuItemErrorBoundary`, so an entry added to the field is wrapped as
+  well. The icons of `clusterPageMenus` only render a fixed SVG and are left
+  unwrapped. A field that takes components and has no wrapper, such as
+  `statusBarItems`, renders its component inside
+  `<ErrorBoundary extension={this} fallback="nothing">` ("Renderer Components"
+  in the `AGENTS.md` of the template has the table of the fields).
 - A `try`/`catch` around the call of a component is not enough. It sees only
   what the call throws, and the errors that matter come later: a child component
   throws when React renders it, and a callback such as `renderTableContents` of
@@ -421,12 +434,13 @@ mechanism; this is the list to check a change against.
   release, inside the effect. The production build has no `StrictMode`, so
   only Freelens dev shows it, and only in a view that loads stores no other
   page has loaded before it.
-- **Every page and details panel inside an error boundary.** A `try`/`catch`
+- **Every registered component inside an error boundary.** A `try`/`catch`
   around the call of a component catches only what the call throws, not what a
   child throws when React renders it or what a callback of
   `KubeObjectListLayout` throws from the host's render. Such an error goes up to
-  the host's nearest boundary, which for a details panel replaces the whole
-  cluster view ("Renderer Components").
+  the host's nearest boundary, which replaces the whole cluster view. Map every
+  field that takes components through its wrapper in `error-boundary.tsx`
+  ("Renderer Components").
 - **A cluster page gets what it needs from its registration.** The host passes
   `params` only. The type check rejects a page that requires another prop, but
   not one that declares it optional, which is then `undefined`.
