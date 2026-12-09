@@ -307,9 +307,9 @@ gone from the Custom Resources tree.
 - The `kubeObjectDetailItems` and `kubeObjectMenuItems` registrations are made by
   `Renderer.K8sApi.detailsFor(Certificate, { priority: 10, Details })` and
   `Renderer.K8sApi.menuItemFor(Certificate, { MenuItem })`, which take `kind` and
-  `apiVersions` from the model class. The components are cast to the type of the
-  field with `as unknown as`, so the type check does not compare their `object`
-  with the model of the registration: check it by hand.
+  `apiVersions` from the model class and type the props of `Details` and
+  `MenuItem` from it, so a component written for another model fails the type
+  check, with no cast.
 - The props of a details panel are `{ object: <Model> }`, the concrete model
   class, and only what the host passes.
 - A menu item takes `Common.Types.KubeObjectMenuItemProps<Model>`, that is
