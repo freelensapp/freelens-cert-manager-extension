@@ -32,14 +32,16 @@ of Freelens for tools run with `pnpm dlx` (Biome, knip, Trunk launcher), and
 Freelens's `mise.toml` and `.nvmrc` for Node and the other mise tools.
 Renovate keeps them there, through the custom datasources in
 `.renovaterc.json`, in one `Freelens dependencies` group PR together with a
-release of `@freelensapp/extensions`. A dependency added to `package.json`
-follows the Freelens catalog unless the catalog rule excludes it; one that
-Freelens does not have must be excluded there, or its lookup fails on the
-Dependency Dashboard. pnpm follows the pnpm of Freelens's `mise.toml`, both in
-`mise.toml` and in `packageManager`, which must stay equal. The workflows
-install pnpm with mise, not with Corepack, which Node no longer bundles from
-version 26. Whichever pnpm runs reads `packageManager` and switches itself to
-that version, whose integrity `pnpm-lock.yaml` pins under
+release of `@freelensapp/extensions`. Every rule of the group sets
+`separateMajorMinor: false`; otherwise Renovate splits a major update off into
+a PR of its own, and the host's stack arrives in two halves. A dependency added
+to `package.json` follows the Freelens catalog unless the catalog rule excludes
+it; one that Freelens does not have must be excluded there, or its lookup fails
+on the Dependency Dashboard. pnpm follows the pnpm of Freelens's `mise.toml`,
+both in `mise.toml` and in `packageManager`, which must stay equal. The
+workflows install pnpm with mise, not with Corepack, which Node no longer
+bundles from version 26. Whichever pnpm runs reads `packageManager` and
+switches itself to that version, whose integrity `pnpm-lock.yaml` pins under
 `packageManagerDependencies`, so a pnpm from mise of another version makes
 every CI job download pnpm a second time. `packageManager` carries no Corepack
 hash (`+sha512.…`): Renovate updates the hash only from the digest of the new
@@ -68,8 +70,9 @@ YAML, so `monaco-editor` is a devDependency at the host's version:
 and without it they are `any`, which `skipLibCheck` hides. Nothing imports it,
 so it stays out of the bundle. The override of `monaco-editor>dompurify` in
 `pnpm-workspace.yaml` is the one of Freelens, for GHSA-cg2g-xh64-v4q7, and a
-Renovate rule of its own, next to the catalog rule, keeps it on the version of
-the Freelens catalog.
+Renovate rule of its own, next to the catalog rule and with its
+`rangeStrategy`, `minimumReleaseAge`, `groupName` and `separateMajorMinor`,
+keeps it on the version of the Freelens catalog.
 
 pnpm settings live in `pnpm-workspace.yaml`: `allowBuilds` for the
 dependencies with install scripts (a new one must be listed there with `true`
