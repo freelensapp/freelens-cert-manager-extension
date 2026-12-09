@@ -33,9 +33,9 @@ export const ClusterIssuersPage = observer(function ClusterIssuersPage() {
   // the namespaced kinds, whose create dialog picks the namespace).
   const canCreate = useAccessReview(clusterIssuerCreateReview());
 
-  let store: ReturnType<typeof ClusterIssuer.getStore<ClusterIssuer>>;
+  let store: ClusterIssuerStore;
   try {
-    store = ClusterIssuer.getStore<ClusterIssuer>();
+    store = ClusterIssuer.getStore<ClusterIssuer, ClusterIssuerStore>();
   } catch {
     return <NotInstalled resource="ClusterIssuer" />;
   }
@@ -54,7 +54,7 @@ export const ClusterIssuersPage = observer(function ClusterIssuersPage() {
   async function handleCreate(yamlStr: string) {
     const data = load(yamlStr) as Record<string, unknown>;
     const meta = data.metadata as Record<string, unknown>;
-    const api = (store as unknown as ClusterIssuerStore).api;
+    const api = store.api;
     await api.create({ name: String(meta?.name ?? "") }, data as Parameters<typeof api.create>[1]);
     setCreateOpen(false);
   }

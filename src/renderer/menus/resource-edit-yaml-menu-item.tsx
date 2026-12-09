@@ -10,26 +10,25 @@ import { useAccessReview } from "../hooks/use-access-review";
 import { yamlEditorStore } from "../stores/yaml-editor-store";
 import { editYamlReview } from "./access-reviews";
 
-interface Props extends Common.Types.KubeObjectMenuItemProps<Renderer.K8sApi.KubeObject> {
-  api: Renderer.K8sApi.KubeApi<Renderer.K8sApi.KubeObject>;
+interface Props<K extends Renderer.K8sApi.KubeObject> extends Common.Types.KubeObjectMenuItemProps<K> {
+  api: Renderer.K8sApi.KubeApi<K>;
 }
 
 function toEditYaml(obj: Renderer.K8sApi.KubeObject): string {
-  const raw = obj as unknown as Record<string, unknown>;
-  const metadata = { ...(raw.metadata as Record<string, unknown>) };
+  const metadata = { ...obj.metadata };
   delete metadata.managedFields;
   return dump(
     {
-      apiVersion: raw.apiVersion,
-      kind: raw.kind,
+      apiVersion: obj.apiVersion,
+      kind: obj.kind,
       metadata,
-      spec: raw.spec,
+      spec: obj.spec,
     },
     { lineWidth: -1 },
   );
 }
 
-export function ResourceEditYamlMenuItem({ object, api, toolbar }: Props) {
+export function ResourceEditYamlMenuItem<K extends Renderer.K8sApi.KubeObject>({ object, api, toolbar }: Props<K>) {
   const decision = useAccessReview(editYamlReview(object));
 
   if (decision === "denied") return null;

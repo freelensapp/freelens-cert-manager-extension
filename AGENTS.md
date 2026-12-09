@@ -209,10 +209,11 @@ export class CertificateStore extends Renderer.K8sApi.KubeObjectStore<Certificat
 
 The file also exports a `KubeApi` and a `KubeObjectStore` subclass, used as
 types: neither is instantiated, because the store comes from the host, through
-`Certificate.getStore<Certificate>()`. It returns the store of the first entry
-of `crd.apiVersions` that the cluster serves, and throws when none is. No
-`KubeApi` is built when a module loads: the root frame loads the renderer entry
-too, and the host refuses to build one outside a cluster frame.
+`Certificate.getStore<Certificate, CertificateStore>()`, whose second type
+parameter types the store and its `api` with no cast. It returns the store of
+the first entry of `crd.apiVersions` that the cluster serves, and throws when
+none is. No `KubeApi` is built when a module loads: the root frame loads the
+renderer entry too, and the host refuses to build one outside a cluster frame.
 
 A list page calls `getStore()` while it renders, in a `try`, and renders
 `NotInstalled` when it throws. The pages are `observer`s and `getStore()` reads
