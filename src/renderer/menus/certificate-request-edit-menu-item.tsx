@@ -6,12 +6,11 @@
 import { CertificateRequest, type CertificateRequestStore } from "../../common/api";
 import { ResourceEditYamlMenuItem } from "./resource-edit-yaml-menu-item";
 
-import type { Common, Renderer } from "@freelensapp/extensions";
+import type { Common } from "@freelensapp/extensions";
 
 type Props = Common.Types.KubeObjectMenuItemProps<CertificateRequest>;
 
 export function CertificateRequestEditMenuItem({ object, toolbar }: Props) {
-  const api = (CertificateRequest.getStore() as CertificateRequestStore)
-    .api as unknown as Renderer.K8sApi.KubeApi<Renderer.K8sApi.KubeObject>;
+  const api = CertificateRequest.getStore<CertificateRequest, CertificateRequestStore>().api;
   return <ResourceEditYamlMenuItem object={object} api={api} toolbar={toolbar} />;
 }

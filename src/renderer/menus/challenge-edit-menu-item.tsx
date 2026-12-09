@@ -6,12 +6,11 @@
 import { Challenge, type ChallengeStore } from "../../common/api";
 import { ResourceEditYamlMenuItem } from "./resource-edit-yaml-menu-item";
 
-import type { Common, Renderer } from "@freelensapp/extensions";
+import type { Common } from "@freelensapp/extensions";
 
 type Props = Common.Types.KubeObjectMenuItemProps<Challenge>;
 
 export function ChallengeEditMenuItem({ object, toolbar }: Props) {
-  const api = (Challenge.getStore() as ChallengeStore)
-    .api as unknown as Renderer.K8sApi.KubeApi<Renderer.K8sApi.KubeObject>;
+  const api = Challenge.getStore<Challenge, ChallengeStore>().api;
   return <ResourceEditYamlMenuItem object={object} api={api} toolbar={toolbar} />;
 }
