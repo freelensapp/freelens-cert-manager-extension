@@ -7,11 +7,11 @@ import "reflect-metadata";
 
 import { Renderer } from "@freelensapp/extensions";
 import { Certificate, CertificateRequest, Challenge, ClusterIssuer, Issuer, Order } from "../common/api";
-
-type DetailsComponent = Renderer.LensExtension["kubeObjectDetailItems"][number]["components"]["Details"];
-type MenuItemComponent = Renderer.LensExtension["kubeObjectMenuItems"][number]["components"]["MenuItem"];
-
-import { ErrorBoundary } from "./components/error-boundary";
+import {
+  withDetailsErrorBoundary,
+  withMenuItemErrorBoundary,
+  withPageErrorBoundary,
+} from "./components/error-boundary";
 import {
   IconCertificate,
   IconCertificateRequest,
@@ -52,155 +52,107 @@ export default class CertManagerRenderer extends Renderer.LensExtension {
   kubeObjectDetailItems: Renderer.LensExtension["kubeObjectDetailItems"] = [
     Renderer.K8sApi.detailsFor(Certificate, {
       priority: 10,
-      Details: ((p: Parameters<typeof CertificateDetails>[0]) => (
-        <ErrorBoundary name="CertificateDetails">
-          <CertificateDetails {...p} />
-        </ErrorBoundary>
-      )) as unknown as DetailsComponent,
+      Details: CertificateDetails,
     }),
     Renderer.K8sApi.detailsFor(CertificateRequest, {
       priority: 10,
-      Details: ((p: Parameters<typeof CertificateRequestDetails>[0]) => (
-        <ErrorBoundary name="CertificateRequestDetails">
-          <CertificateRequestDetails {...p} />
-        </ErrorBoundary>
-      )) as unknown as DetailsComponent,
+      Details: CertificateRequestDetails,
     }),
     Renderer.K8sApi.detailsFor(Issuer, {
       priority: 10,
-      Details: ((p: Parameters<typeof IssuerDetails>[0]) => (
-        <ErrorBoundary name="IssuerDetails">
-          <IssuerDetails {...p} />
-        </ErrorBoundary>
-      )) as unknown as DetailsComponent,
+      Details: IssuerDetails,
     }),
     Renderer.K8sApi.detailsFor(ClusterIssuer, {
       priority: 10,
-      Details: ((p: Parameters<typeof ClusterIssuerDetails>[0]) => (
-        <ErrorBoundary name="ClusterIssuerDetails">
-          <ClusterIssuerDetails {...p} />
-        </ErrorBoundary>
-      )) as unknown as DetailsComponent,
+      Details: ClusterIssuerDetails,
     }),
     Renderer.K8sApi.detailsFor(Order, {
       priority: 10,
-      Details: ((p: Parameters<typeof OrderDetails>[0]) => (
-        <ErrorBoundary name="OrderDetails">
-          <OrderDetails {...p} />
-        </ErrorBoundary>
-      )) as unknown as DetailsComponent,
+      Details: OrderDetails,
     }),
     Renderer.K8sApi.detailsFor(Challenge, {
       priority: 10,
-      Details: ((p: Parameters<typeof ChallengeDetails>[0]) => (
-        <ErrorBoundary name="ChallengeDetails">
-          <ChallengeDetails {...p} />
-        </ErrorBoundary>
-      )) as unknown as DetailsComponent,
+      Details: ChallengeDetails,
     }),
-  ];
+  ].map((registration) => withDetailsErrorBoundary(this, registration));
 
   clusterPages: Renderer.LensExtension["clusterPages"] = [
     {
       id: "cert-manager-certificates",
       components: {
-        Page: () => (
-          <ErrorBoundary name="CertificatesPage">
-            <CertificatesPage />
-          </ErrorBoundary>
-        ),
+        Page: () => <CertificatesPage />,
       },
     },
     {
       id: "cert-manager-issuers",
       components: {
-        Page: () => (
-          <ErrorBoundary name="IssuersPage">
-            <IssuersPage />
-          </ErrorBoundary>
-        ),
+        Page: () => <IssuersPage />,
       },
     },
     {
       id: "cert-manager-cluster-issuers",
       components: {
-        Page: () => (
-          <ErrorBoundary name="ClusterIssuersPage">
-            <ClusterIssuersPage />
-          </ErrorBoundary>
-        ),
+        Page: () => <ClusterIssuersPage />,
       },
     },
     {
       id: "cert-manager-certificate-requests",
       components: {
-        Page: () => (
-          <ErrorBoundary name="CertificateRequestsPage">
-            <CertificateRequestsPage />
-          </ErrorBoundary>
-        ),
+        Page: () => <CertificateRequestsPage />,
       },
     },
     {
       id: "cert-manager-orders",
       components: {
-        Page: () => (
-          <ErrorBoundary name="OrdersPage">
-            <OrdersPage />
-          </ErrorBoundary>
-        ),
+        Page: () => <OrdersPage />,
       },
     },
     {
       id: "cert-manager-challenges",
       components: {
-        Page: () => (
-          <ErrorBoundary name="ChallengesPage">
-            <ChallengesPage />
-          </ErrorBoundary>
-        ),
+        Page: () => <ChallengesPage />,
       },
     },
-  ];
+  ].map((registration) => withPageErrorBoundary(this, registration));
 
   kubeObjectMenuItems: Renderer.LensExtension["kubeObjectMenuItems"] = [
     Renderer.K8sApi.menuItemFor(Certificate, {
-      MenuItem: CertificateForceRenewMenuItem as unknown as MenuItemComponent,
+      MenuItem: CertificateForceRenewMenuItem,
     }),
     Renderer.K8sApi.menuItemFor(Certificate, {
-      MenuItem: CertificateDeleteCascadeMenuItem as unknown as MenuItemComponent,
+      MenuItem: CertificateDeleteCascadeMenuItem,
     }),
     Renderer.K8sApi.menuItemFor(Certificate, {
-      MenuItem: CertificateEditMenuItem as unknown as MenuItemComponent,
+      MenuItem: CertificateEditMenuItem,
     }),
     Renderer.K8sApi.menuItemFor(Issuer, {
-      MenuItem: IssuerEditMenuItem as unknown as MenuItemComponent,
+      MenuItem: IssuerEditMenuItem,
     }),
     Renderer.K8sApi.menuItemFor(ClusterIssuer, {
-      MenuItem: ClusterIssuerEditMenuItem as unknown as MenuItemComponent,
+      MenuItem: ClusterIssuerEditMenuItem,
     }),
     Renderer.K8sApi.menuItemFor(CertificateRequest, {
-      MenuItem: CertificateRequestApproveMenuItem as unknown as MenuItemComponent,
+      MenuItem: CertificateRequestApproveMenuItem,
     }),
     Renderer.K8sApi.menuItemFor(CertificateRequest, {
-      MenuItem: CertificateRequestDenyMenuItem as unknown as MenuItemComponent,
+      MenuItem: CertificateRequestDenyMenuItem,
     }),
     Renderer.K8sApi.menuItemFor(CertificateRequest, {
-      MenuItem: CertificateRequestEditMenuItem as unknown as MenuItemComponent,
+      MenuItem: CertificateRequestEditMenuItem,
     }),
     Renderer.K8sApi.menuItemFor(Order, {
-      MenuItem: OrderEditMenuItem as unknown as MenuItemComponent,
+      MenuItem: OrderEditMenuItem,
     }),
     Renderer.K8sApi.menuItemFor(Order, {
-      MenuItem: OrderDeleteStuckMenuItem as unknown as MenuItemComponent,
+      MenuItem: OrderDeleteStuckMenuItem,
     }),
     Renderer.K8sApi.menuItemFor(Challenge, {
-      MenuItem: ChallengeEditMenuItem as unknown as MenuItemComponent,
+      MenuItem: ChallengeEditMenuItem,
     }),
     Renderer.K8sApi.menuItemFor(Challenge, {
-      MenuItem: ChallengeDeleteStuckMenuItem as unknown as MenuItemComponent,
+      MenuItem: ChallengeDeleteStuckMenuItem,
     }),
-  ];
+  ].map((registration) => withMenuItemErrorBoundary(this, registration));
 
   clusterPageMenus = [
     {

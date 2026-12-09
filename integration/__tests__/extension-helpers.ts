@@ -942,11 +942,12 @@ async function closeDetails(frame: Frame) {
 }
 
 /**
- * The message that the extension's `ErrorBoundary` renders in place of a view
- * whose component threw.
+ * The `ErrorPage` that the extension's `ErrorBoundary` renders in place of a
+ * view whose component threw, by its class as CSS modules name it in the
+ * bundle.
  */
 function errorBoundaryMessage(locator: Locator): Locator {
-  return locator.getByText(/^\[cert-manager\] \S+ crashed:$/);
+  return locator.locator('[class*="_errorPage_"]');
 }
 
 /**
@@ -958,7 +959,7 @@ async function expectNoErrorPage(locator: Locator, where: string) {
   const count = await messages.count();
 
   if (count > 0) {
-    const text = await messages.first().locator("..").innerText();
+    const text = await messages.first().innerText();
 
     throw new Error(`${where} shows the error boundary of the extension: ${text.replaceAll("\n", " ")}`);
   }
