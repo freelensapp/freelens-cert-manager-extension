@@ -41,18 +41,17 @@ export function CertificateRequestApproveMenuItem({ object: cr, toolbar }: Props
           if (!cluster) throw new Error("No active cluster");
           const api = Renderer.K8sApi.KubeJsonApi.forCluster(cluster.id);
 
-          const rawCr = cr as any;
-          const existingConditions = ((rawCr.status?.conditions ?? []) as Array<{ type: string }>).filter(
-            (c: { type: string }) => c.type !== "Approved" && c.type !== "Denied",
+          const existingConditions = (cr.status?.conditions ?? []).filter(
+            (c) => c.type !== "Approved" && c.type !== "Denied",
           );
 
           const body = {
             apiVersion: "cert-manager.io/v1",
             kind: "CertificateRequest",
-            metadata: rawCr.metadata,
-            spec: rawCr.spec,
+            metadata: cr.metadata,
+            spec: cr.spec,
             status: {
-              ...rawCr.status,
+              ...cr.status,
               conditions: [
                 ...existingConditions,
                 {

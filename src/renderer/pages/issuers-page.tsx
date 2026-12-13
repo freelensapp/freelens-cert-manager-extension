@@ -28,9 +28,9 @@ export const IssuersPage = observer(function IssuersPage() {
   const [createOpen, setCreateOpen] = useState(false);
   const [createYaml, setCreateYaml] = useState(ISSUER_TEMPLATE);
 
-  let store: ReturnType<typeof Issuer.getStore<Issuer>>;
+  let store: IssuerStore;
   try {
-    store = Issuer.getStore<Issuer>();
+    store = Issuer.getStore<Issuer, IssuerStore>();
   } catch {
     return <NotInstalled resource="Issuer" />;
   }
@@ -38,7 +38,7 @@ export const IssuersPage = observer(function IssuersPage() {
   async function handleCreate(yamlStr: string) {
     const data = load(yamlStr) as Record<string, unknown>;
     const meta = data.metadata as Record<string, unknown>;
-    const api = (store as unknown as IssuerStore).api;
+    const api = store.api;
     await api.create(
       { name: String(meta?.name ?? ""), namespace: String(meta?.namespace ?? "default") },
       data as Parameters<typeof api.create>[1],

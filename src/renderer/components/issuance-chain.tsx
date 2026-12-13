@@ -50,11 +50,11 @@ type Store = Renderer.K8sApi.KubeObjectStore<AnyObj>;
 
 const REVISION_ANNOTATION = "cert-manager.io/certificate-revision";
 
-const MODELS: Record<ChainKind, { getStore: () => Store }> = {
-  Certificate: Certificate as unknown as { getStore: () => Store },
-  CertificateRequest: CertificateRequest as unknown as { getStore: () => Store },
-  Order: Order as unknown as { getStore: () => Store },
-  Challenge: Challenge as unknown as { getStore: () => Store },
+const STORES: Record<ChainKind, () => Store> = {
+  Certificate: () => Certificate.getStore<AnyObj, Store>(),
+  CertificateRequest: () => CertificateRequest.getStore<AnyObj, Store>(),
+  Order: () => Order.getStore<AnyObj, Store>(),
+  Challenge: () => Challenge.getStore<AnyObj, Store>(),
 };
 
 const KIND_LABEL: Record<ChainKind, string> = {
@@ -288,7 +288,7 @@ export const IssuanceChain = observer(function IssuanceChain({ object, kind }: {
   const stores: Partial<Record<ChainKind, Store>> = {};
   for (const k of CHAIN_KINDS) {
     try {
-      stores[k] = MODELS[k].getStore();
+      stores[k] = STORES[k]();
     } catch {
       // not served
     }
@@ -335,16 +335,16 @@ export const IssuanceChain = observer(function IssuanceChain({ object, kind }: {
   // a cert-manager.io issuer group (empty or that) has an issuer object here.
   const issuerRef = kind === "Certificate" ? getCertSpec(object).issuerRef : undefined;
   const issuerGroup = issuerRef?.group ?? "";
-  const issuerModel =
+  const getIssuerStore =
     issuerRef && (issuerGroup === "" || issuerGroup === "cert-manager.io")
       ? issuerRef.kind === "ClusterIssuer"
-        ? (ClusterIssuer as unknown as { getStore: () => Store })
-        : (Issuer as unknown as { getStore: () => Store })
+        ? () => ClusterIssuer.getStore<AnyObj, Store>()
+        : () => Issuer.getStore<AnyObj, Store>()
       : undefined;
   let issuerStore: Store | undefined;
-  if (issuerModel) {
+  if (getIssuerStore) {
     try {
-      issuerStore = issuerModel.getStore();
+      issuerStore = getIssuerStore();
     } catch {
       // not served
     }

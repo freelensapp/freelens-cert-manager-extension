@@ -6,11 +6,11 @@
 import { Issuer, type IssuerStore } from "../../common/api";
 import { ResourceEditYamlMenuItem } from "./resource-edit-yaml-menu-item";
 
-import type { Common, Renderer } from "@freelensapp/extensions";
+import type { Common } from "@freelensapp/extensions";
 
 type Props = Common.Types.KubeObjectMenuItemProps<Issuer>;
 
 export function IssuerEditMenuItem({ object, toolbar }: Props) {
-  const api = (Issuer.getStore() as IssuerStore).api as unknown as Renderer.K8sApi.KubeApi<Renderer.K8sApi.KubeObject>;
+  const api = Issuer.getStore<Issuer, IssuerStore>().api;
   return <ResourceEditYamlMenuItem object={object} api={api} toolbar={toolbar} />;
 }

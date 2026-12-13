@@ -22,11 +22,9 @@ async function loadIngressUsers(secretName: string, ns: string) {
     const store = Renderer.K8sApi.ingressStore;
     await store.loadAll({ namespaces: [ns] });
     return store.items.filter((ing) => {
-      const raw = ing as unknown as {
-        spec?: { tls?: Array<{ secretName?: string }> };
-      };
       if (ing.getNs() !== ns) return false;
-      return (raw.spec?.tls ?? []).some((t) => t.secretName === secretName);
+      // The declaration makes `spec.tls` required, but an Ingress without TLS has none.
+      return (ing.spec?.tls ?? []).some((t) => t.secretName === secretName);
     });
   } catch {
     return [];

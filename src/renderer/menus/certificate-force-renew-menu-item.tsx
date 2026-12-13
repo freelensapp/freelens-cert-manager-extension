@@ -39,17 +39,14 @@ export function CertificateForceRenewMenuItem({ object: cert, toolbar }: Props) 
           if (!cluster) throw new Error("No active cluster");
           const api = Renderer.K8sApi.KubeJsonApi.forCluster(cluster.id);
 
-          const rawCert = cert as any;
-          const existingConditions = ((rawCert.status?.conditions ?? []) as Array<{ type: string }>).filter(
-            (c: { type: string }) => c.type !== "Issuing",
-          );
+          const existingConditions = (cert.status?.conditions ?? []).filter((c) => c.type !== "Issuing");
 
           const body = {
             apiVersion: "cert-manager.io/v1",
             kind: "Certificate",
-            metadata: rawCert.metadata,
+            metadata: cert.metadata,
             status: {
-              ...rawCert.status,
+              ...cert.status,
               conditions: [
                 ...existingConditions,
                 {
@@ -58,7 +55,7 @@ export function CertificateForceRenewMenuItem({ object: cert, toolbar }: Props) 
                   reason: "ManuallyTriggered",
                   message: `Certificate "${name}" re-issuance manually triggered.`,
                   lastTransitionTime: new Date().toISOString(),
-                  observedGeneration: rawCert.metadata?.generation ?? 0,
+                  observedGeneration: cert.metadata?.generation ?? 0,
                 },
               ],
             },

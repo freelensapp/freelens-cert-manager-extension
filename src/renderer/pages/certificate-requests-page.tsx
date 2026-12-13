@@ -32,9 +32,9 @@ export const CertificateRequestsPage = observer(function CertificateRequestsPage
   const [createOpen, setCreateOpen] = useState(false);
   const [createYaml, setCreateYaml] = useState(CERT_REQUEST_TEMPLATE);
 
-  let store: ReturnType<typeof CertificateRequest.getStore<CertificateRequest>>;
+  let store: CertificateRequestStore;
   try {
-    store = CertificateRequest.getStore<CertificateRequest>();
+    store = CertificateRequest.getStore<CertificateRequest, CertificateRequestStore>();
   } catch {
     return <NotInstalled resource="CertificateRequest" />;
   }
@@ -42,7 +42,7 @@ export const CertificateRequestsPage = observer(function CertificateRequestsPage
   async function handleCreate(yamlStr: string) {
     const data = load(yamlStr) as Record<string, unknown>;
     const meta = data.metadata as Record<string, unknown>;
-    const api = (store as unknown as CertificateRequestStore).api;
+    const api = store.api;
     await api.create(
       { name: String(meta?.name ?? ""), namespace: String(meta?.namespace ?? "default") },
       data as Parameters<typeof api.create>[1],

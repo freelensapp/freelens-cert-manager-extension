@@ -28,9 +28,9 @@ export const CertificatesPage = observer(function CertificatesPage() {
   const [wizardOpen, setWizardOpen] = useState(false);
   const [tile, setTile] = useState<CertTile>("total");
 
-  let store: ReturnType<typeof Certificate.getStore<Certificate>>;
+  let store: CertificateStore;
   try {
-    store = Certificate.getStore<Certificate>();
+    store = Certificate.getStore<Certificate, CertificateStore>();
   } catch {
     return <NotInstalled resource="Certificate" />;
   }
@@ -38,7 +38,7 @@ export const CertificatesPage = observer(function CertificatesPage() {
   async function handleCreate(yamlStr: string) {
     const data = load(yamlStr) as Record<string, unknown>;
     const meta = data.metadata as Record<string, unknown>;
-    const api = (store as unknown as CertificateStore).api;
+    const api = store.api;
     await api.create(
       { name: String(meta?.name ?? ""), namespace: String(meta?.namespace ?? "default") },
       data as Parameters<typeof api.create>[1],
@@ -73,7 +73,7 @@ export const CertificatesPage = observer(function CertificatesPage() {
       {/* The summary takes its height and the list the rest: the host's main area clips what overflows it, and the
           add button of the list with it. */}
       <div style={{ display: "flex", flexDirection: "column", height: "100%", minHeight: 0 }}>
-        <CertHealthSummaryObserver store={store as unknown as CertificateStore} active={tile} onSelect={setTile} />
+        <CertHealthSummaryObserver store={store} active={tile} onSelect={setTile} />
         <div style={{ flex: 1, minHeight: 0 }}>
           <Renderer.Component.KubeObjectListLayout<Certificate, CertificateApi>
             store={store}
