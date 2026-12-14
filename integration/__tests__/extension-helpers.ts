@@ -894,8 +894,8 @@ export function patchResource(resource: string, name: string, patch: object, { s
  * Waits until the value of an item of the open details drawer equals the
  * expected text, for a value that a watch updates in place.
  */
-export async function waitForDetailsValue(frame: Frame, itemName: string, expected: string) {
-  const value = detailsItemValue(frame, itemName);
+export async function waitForDetailsValue(frame: Frame, itemName: string, expected: string, scope?: Locator) {
+  const value = scope ? drawerItemValue(frame, scope, itemName) : detailsItemValue(frame, itemName);
   const deadline = Date.now() + viewTimeout.timeout;
 
   while (Date.now() < deadline) {
@@ -1092,10 +1092,37 @@ export async function waitForDetailsItem(frame: Frame, itemName: string) {
  * The value of an item of the open details drawer.
  */
 export function detailsItemValue(frame: Frame, itemName: string): Locator {
-  return detailsDrawer(frame)
+  return drawerItemValue(frame, detailsDrawer(frame), itemName);
+}
+
+/**
+ * The value of a drawer item inside the element, for an item whose name the
+ * drawer has elsewhere too: the certificates of a Secret have their own
+ * "Common Name", "DNS Names", "Issuer" and "Not Before" rows.
+ */
+export function drawerItemValue(frame: Frame, scope: Locator, itemName: string): Locator {
+  return scope
     .locator(".DrawerItem")
     .filter({ has: frame.locator(".name").getByText(itemName, { exact: true }) })
     .locator(".value");
+}
+
+/**
+ * The section of the open details drawer that `Renderer.Component.SecretCertificates`
+ * renders, with the certificates of a Secret.
+ */
+export function secretCertificatesSection(frame: Frame): Locator {
+  return detailsDrawer(frame).locator(".SecretCertificates");
+}
+
+/**
+ * The block of one certificate in the section of `SecretCertificates`, by its
+ * title: the key of the Secret, or `key (n/m)` for a certificate of a chain.
+ */
+export function secretCertificate(frame: Frame, title: string): Locator {
+  return secretCertificatesSection(frame)
+    .locator(".certificate")
+    .filter({ has: frame.locator(".certificate-title").getByText(title, { exact: true }) });
 }
 
 /**

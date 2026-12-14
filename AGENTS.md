@@ -55,14 +55,16 @@ host provides at runtime (`react`, `react-dom`, `mobx`, `mobx-react`) and their
 types are devDependencies only, for compiling and testing; the build maps the
 imports onto the host's copies ("Build"). `electron` is a devDependency for its
 types only. Freelens installs no dependency of an extension, so whatever the
-code needs at runtime and the host does not provide is in the bundle:
+code needs at runtime and the host does not provide is in the bundle: that is
+`js-yaml`, which reads and writes the YAML of the editors, at the version of
+the Freelens catalog.
 
-- `@peculiar/x509` parses the issued certificate in the renderer. It depends on
-  `tsyringe`, which needs the `Reflect` polyfill of `reflect-metadata` ("Rules
-  That Fail Silently"). The Freelens catalog has neither, so the catalog rule of
-  Renovate excludes both, and they update from npm.
-- `js-yaml` reads and writes the YAML of the editors, at the version of the
-  Freelens catalog.
+The extension parses no certificate itself. The details of a Certificate read
+its Secret and render `Renderer.Component.SecretCertificates` of the host with
+the Secret's `data`: the host sends the PEM certificate blocks to its main
+process, which parses them with Node, and renders a "Certificates" title and
+one block per certificate of every key. What the section shows is up to
+Freelens; a field it lacks is a change of Freelens, not of the extension.
 
 `Renderer.Component.MonacoEditor` renders the editors of the wizard and of Edit
 YAML, so `monaco-editor` is a devDependency at the host's version:
@@ -129,7 +131,8 @@ src/
   renderer/details/              # One details panel per kind
   renderer/menus/                # One file per menu item; ResourceEditYamlMenuItem is the Edit YAML of every kind
   renderer/components/           # ErrorBoundary and its registration wrappers, ErrorPage, icons, ValidityBar,
-                                 # CertHealthSummary, the Certificate wizard, X509Details, YamlEditorDialog with
+                                 # CertHealthSummary, the Certificate wizard, CertificateSecret (the Secret's
+                                 # certificates through the host's SecretCertificates), YamlEditorDialog with
                                  # its page-level host, ResourceLink
   renderer/hooks/                # useAccessReview, whether the user may do what a menu item or a button does
   renderer/stores/               # yamlEditorStore, the state of the shared Edit YAML dialog
@@ -372,10 +375,6 @@ mechanism; this is the list to check a change against.
   the class does not call `makeObservable(this)`. Without `accessor` the
   production build of mobx leaves the field unobservable; a unit test that
   imports the class fails ("Decorators").
-- **`reflect-metadata` is the first import of the renderer entry.**
-  `@peculiar/x509` loads `tsyringe`, which throws at import when the `Reflect`
-  polyfill is not there yet, and the extension does not load. The type check and
-  the build pass.
 - **A store's `toJSON()` returns plain data.** The host saves the model to
   disk as JSON, which accepts a mobx proxy, and sends it to every frame
   through IPC, whose structured clone does not. A deeply observable object or
@@ -869,9 +868,12 @@ either process:
   the object, its details show an item of the extension's panel with its value
   and no message of the error boundary, the row's menu lists the extension's
   items, and the toolbar of the details shows them as icons alone. The details
-  of the Certificate show the X.509 data of a Secret of the fixtures, on rows of
-  their own, and the Certificates page keeps its list and add button in view
-  under the summary. It then clicks Force Renew, Approve and Deny, accepts their
+  of the Certificate show the certificate of a Secret of the fixtures in the
+  `.SecretCertificates` section of the host, on rows of their own, looked up
+  inside that section, since the Certificate details have rows of the same
+  names; after a renewal written to the Secret, they follow the Serial Number of
+  the new certificate, drawer open and reopened. The Certificates page keeps its
+  list and add button in view under the summary. It then clicks Force Renew, Approve and Deny, accepts their
   confirmation, and checks the condition each one writes to the status of the
   object. Each view is an `it` that navigates by itself, so that it does not
   depend on the state another left. They do not check every field, the Custom

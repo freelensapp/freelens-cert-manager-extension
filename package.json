@@ -67,9 +67,7 @@
     "clean:all": "pnpm \"/^clean:(dist|dts|node_modules|tgz)\\$/\""
   },
   "dependencies": {
-    "@peculiar/x509": "^3.1.0",
-    "js-yaml": "5.5.0",
-    "reflect-metadata": "^0.2.2"
+    "js-yaml": "5.5.0"
   },
   "devDependencies": {
     "@freelensapp/extensions": "2.1.0",

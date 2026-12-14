@@ -180,9 +180,12 @@ events.
 
 - **Certificate**: Secret Name, Common Name, DNS Names, Issuer, Duration, Renew
   Before, a larger validity bar, Not Before, Not After, Renewal Time and the
-  message of its Ready condition. **X.509 Details** reads `tls.crt` from the
-  Secret and shows the Subject, Issuer DN, SANs, Serial Number, Key Algorithm
-  and SHA-256 fingerprint. **Certificate Requests** links the requests it owns,
+  message of its Ready condition. **Certificates** reads the Secret and shows
+  every certificate of every key, `tls.crt` and `ca.crt` included, one block
+  per certificate of a chain: Common Name, Organization, Issuer, DNS Names, IP
+  Addresses, Serial Number, Not Before, and when it expires, with the time left
+  and a mark when it expires soon. It is the section of the Secret details of
+  Freelens, which parses the certificates. **Certificate Requests** links the requests it owns,
   and **Used by Ingresses** names the Ingresses of its namespace that serve its
   Secret.
 - **CertificateRequest**: Issuer, Duration, Is CA, Usages, when it failed, the

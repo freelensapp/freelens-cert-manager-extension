@@ -21,6 +21,7 @@ import {
   detailsDrawer,
   detailsItemValue,
   disconnectKindCluster,
+  drawerItemValue,
   expectDetailsApiVersion,
   expectToolbarIconOnly,
   installExtension,
@@ -32,6 +33,8 @@ import {
   resourceExists,
   resourceUid,
   searchList,
+  secretCertificate,
+  secretCertificatesSection,
   setUpCluster,
   sortByColumn,
   tearDownCluster,
@@ -193,26 +196,31 @@ describe.skipIf(!(await appReady({ cluster: true })))(
       },
     );
 
+    // The certificate of test-tls in integration/fixtures/objects.yaml.
+    const fixtureSerialNumber = "76BCD21C1385C43C7E6F8A490DDEFD10FF576029";
+
     it("shows the X.509 data of the Certificate on rows of their own", async () => {
       const row = await openListPage(frame, "cert-manager-certificates");
 
-      await openDetails(frame, row, "Subject");
+      await openDetails(frame, row, "Serial Number");
+
+      // The Certificate details have their own "Common Name", "DNS Names",
+      // "Issuer" and "Not Before" rows, so each row is looked up in the block
+      // of tls.crt that SecretCertificates renders.
+      const section = secretCertificatesSection(frame);
+      const certificate = secretCertificate(frame, "tls.crt");
 
       // Each level of drawer items gives a value what is left of the width, and
       // a field nested in another wraps in the middle of its words.
-      const nested = detailsDrawer(frame)
-        .locator(".DrawerItem .DrawerItem")
-        .filter({ has: frame.locator(".name").getByText("Subject", { exact: true }) });
+      expect(await detailsDrawer(frame).locator(".DrawerItem .SecretCertificates").count()).toBe(0);
+      expect(await section.locator(".DrawerItem .DrawerItem").count()).toBe(0);
 
-      expect(await nested.count()).toBe(0);
-      expect(await detailsItemValue(frame, "Subject").textContent()).toBe("CN=test.example.com");
-      expect(await detailsItemValue(frame, "SANs").textContent()).toBe("DNS:test.example.com");
-
-      // The fingerprint may wrap only between two bytes.
-      const fingerprint = detailsItemValue(frame, "SHA-256 Fingerprint");
-
-      expect(await fingerprint.textContent()).toMatch(/^([0-9A-F]{2}:){31}[0-9A-F]{2}$/);
-      expect(await fingerprint.locator("wbr").count()).toBe(31);
+      expect(await drawerItemValue(frame, certificate, "Common Name").textContent()).toBe("test.example.com");
+      expect(await drawerItemValue(frame, certificate, "DNS Names").textContent()).toBe("test.example.com");
+      expect(await drawerItemValue(frame, certificate, "Issuer").textContent()).toBe("test.example.com");
+      expect(await drawerItemValue(frame, certificate, "Serial Number").textContent()).toBe(fixtureSerialNumber);
+      expect(await drawerItemValue(frame, certificate, "Not Before").textContent()).not.toBe("");
+      expect(await drawerItemValue(frame, certificate, "Expires").textContent()).toMatch(/^in /);
     });
 
     it("keeps the list and its add button in view under the summary of the Certificates page", async () => {
@@ -265,18 +273,18 @@ describe.skipIf(!(await appReady({ cluster: true })))(
       await waitForCondition("certificaterequest", "test-deny", "Denied");
     });
 
-    // A second self-signed certificate (CN=renewed.example.com) and its SHA-256
-    // fingerprint, written to test-tls to stand in for what a renewal produces.
+    // A second self-signed certificate (CN=renewed.example.com) and its serial
+    // number, written to test-tls to stand in for what a renewal produces.
     const renewedTlsCrt =
       "LS0tLS1CRUdJTiBDRVJUSUZJQ0FURS0tLS0tCk1JSUJURENCODZBREFnRUNBZ0VDTUFvR0NDcUdTTTQ5QkFNQ01CNHhIREFhQmdOVkJBTVRFM0psYm1WM1pXUXUKWlhoaGJYQnNaUzVqYjIwd0hoY05Nall3TVRBeE1EQXdNREF3V2hjTk16WXdNVEF4TURBd01EQXdXakFlTVJ3dwpHZ1lEVlFRREV4TnlaVzVsZDJWa0xtVjRZVzF3YkdVdVkyOXRNRmt3RXdZSEtvWkl6ajBDQVFZSUtvWkl6ajBECkFRY0RRZ0FFVVJZQzNPb0srd0FmNk8zT1Y5TmpmTnlHa3dKcjc4SDNKdHBKT0o0WkRFdU1oYUoyY2M4RGZWK0wKRnc3WUhKSkNNZXZlWDFGMGNVRTBzbjNJMWxYVTE2TWlNQ0F3SGdZRFZSMFJCQmN3RllJVGNtVnVaWGRsWkM1bAplR0Z0Y0d4bExtTnZiVEFLQmdncWhrak9QUVFEQWdOSUFEQkZBaUVBMXBjYk1mSWlJemVDaHlBQTZzZjdlNjVoCnA5cjAwdCtBc2FHU29jeGpodWtDSURVNnZMa2o1VXVnZW11cnMrTzlVeWlJZENjL1JDdkNyWlgvcnUzOGllWkoKLS0tLS1FTkQgQ0VSVElGSUNBVEUtLS0tLQ==";
-    const renewedFingerprint =
-      "F8:26:CC:C9:F4:8D:56:BF:AA:46:DB:39:32:9B:05:4F:BC:83:9F:D0:4B:51:8B:AE:C3:C4:37:FF:A0:AF:A2:B8";
+    const renewedSerialNumber = "02";
 
     it("keeps the X.509 details current after a renewal, drawer open and reopened", async () => {
       const row = await openListPage(frame, "cert-manager-certificates");
+      const certificate = secretCertificate(frame, "tls.crt");
 
-      await openDetails(frame, row, "SHA-256 Fingerprint");
-      expect(await detailsItemValue(frame, "SHA-256 Fingerprint").textContent()).not.toBe(renewedFingerprint);
+      await openDetails(frame, row, "Serial Number");
+      expect(await drawerItemValue(frame, certificate, "Serial Number").textContent()).not.toBe(renewedSerialNumber);
 
       // A renewal: cert-manager writes the new certificate to the Secret, then
       // bumps the Certificate's status.revision.
@@ -284,13 +292,13 @@ describe.skipIf(!(await appReady({ cluster: true })))(
       patchResource("certificate", "test", { status: { revision: 2 } }, { status: true });
 
       // Drawer open: the panel re-reads on the new revision.
-      await waitForDetailsValue(frame, "SHA-256 Fingerprint", renewedFingerprint);
+      await waitForDetailsValue(frame, "Serial Number", renewedSerialNumber, certificate);
 
-      // Drawer reopened: the fingerprint is current.
+      // Drawer reopened: the serial number is current.
       const reopened = await openListPage(frame, "cert-manager-certificates");
 
-      await openDetails(frame, reopened, "SHA-256 Fingerprint");
-      expect(await detailsItemValue(frame, "SHA-256 Fingerprint").textContent()).toBe(renewedFingerprint);
+      await openDetails(frame, reopened, "Serial Number");
+      expect(await drawerItemValue(frame, certificate, "Serial Number").textContent()).toBe(renewedSerialNumber);
     });
 
     it("opens the Certificate for a failed Order's Delete (stuck), and deletes a pending one", async () => {

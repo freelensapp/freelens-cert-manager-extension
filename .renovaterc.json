@@ -65,7 +65,7 @@
       ],
       "matchManagers": ["npm"],
       "matchDepTypes": ["dependencies", "devDependencies"],
-      "matchPackageNames": ["!@freelensapp/**", "!@peculiar/x509", "!reflect-metadata"],
+      "matchPackageNames": ["!@freelensapp/**"],
       "overrideDatasource": "custom.freelens-catalog",
       "rangeStrategy": "replace",
       "minimumReleaseAge": "0 days",

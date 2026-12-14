@@ -7,9 +7,9 @@
 import { Renderer } from "@freelensapp/extensions";
 import { useEffect, useState } from "react";
 import { getCertSpec, getCertStatus } from "../../common/api/accessors";
+import { CertificateSecret } from "../components/certificate-secret";
 import { IssuanceChain } from "../components/issuance-chain";
 import { ValidityBarDetail } from "../components/validity-bar";
-import { X509Details } from "../components/x509-details";
 
 import type { Certificate } from "../../common/api";
 
@@ -86,7 +86,7 @@ export function CertificateDetails({ object: cert }: Props) {
 
       <IssuanceChain object={cert} kind="Certificate" />
 
-      <X509Details secretName={spec.secretName} namespace={cert.getNs()} revision={status.revision} />
+      <CertificateSecret secretName={spec.secretName} namespace={cert.getNs()} revision={status.revision} />
     </>
   );
 }

@@ -108,6 +108,19 @@ function Icon({ title }: IconProps) {
   return React.createElement("span", { className: "Icon" }, title);
 }
 
+interface SecretCertificatesProps {
+  data: Partial<Record<string, string>>;
+}
+
+/** Renders the `key=value` pairs of the data it gets, so a test sees what the component passed. */
+function SecretCertificates({ data }: SecretCertificatesProps) {
+  return React.createElement(
+    "div",
+    { className: "SecretCertificates" },
+    Object.entries(data).map(([key, value]) => React.createElement("div", { key, "data-key": key }, `${key}=${value}`)),
+  );
+}
+
 /** Captures the body posted to SelfSubjectAccessReview; tests set its result. */
 export const kubeJsonApiPost = vi.fn();
 
@@ -120,6 +133,7 @@ export const Renderer = {
     MenuItem,
     MonacoEditor,
     KubeObjectListLayout,
+    SecretCertificates,
   },
   Catalog: {
     getActiveCluster: () => ({ id: "test-cluster" }),
@@ -129,7 +143,7 @@ export const Renderer = {
     LensExtensionKubeObject,
     KubeApi: class KubeApi {},
     KubeObjectStore: class KubeObjectStore {},
-    // Read by name in X509Details; tests set its resolved value per case.
+    // Read by name in CertificateSecret; tests set its resolved value per case.
     secretsApi: {
       get: vi.fn(),
     },
