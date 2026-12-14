@@ -185,9 +185,9 @@ events.
   per certificate of a chain: Common Name, Organization, Issuer, DNS Names, IP
   Addresses, Serial Number, Not Before, and when it expires, with the time left
   and a mark when it expires soon. It is the section of the Secret details of
-  Freelens, which parses the certificates. **Certificate Requests** links the requests it owns,
-  and **Used by Ingresses** names the Ingresses of its namespace that serve its
-  Secret.
+  Freelens, which parses the certificates. **Certificate Requests** links the
+  requests it owns, and **Used by Ingresses** names the Ingresses of its
+  namespace that serve its Secret.
 - **CertificateRequest**: Issuer, Duration, Is CA, Usages, when it failed, the
   message of its Ready condition, and links to its Certificate and its Orders.
 - **Issuer** and **ClusterIssuer**: Type and the message of the Ready condition.

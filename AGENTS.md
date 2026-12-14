@@ -873,13 +873,13 @@ either process:
   inside that section, since the Certificate details have rows of the same
   names; after a renewal written to the Secret, they follow the Serial Number of
   the new certificate, drawer open and reopened. The Certificates page keeps its
-  list and add button in view under the summary. It then clicks Force Renew, Approve and Deny, accepts their
-  confirmation, and checks the condition each one writes to the status of the
-  object. Each view is an `it` that navigates by itself, so that it does not
-  depend on the state another left. They do not check every field, the Custom
-  Resources tree, the wizard, Edit YAML or the delete items, and they keep an
-  in-place installation of this checkout that is enabled, and install it
-  otherwise.
+  list and add button in view under the summary. It then clicks Force Renew,
+  Approve and Deny, accepts their confirmation, and checks the condition each
+  one writes to the status of the object. Each view is an `it` that navigates by
+  itself, so that it does not depend on the state another left. They do not
+  check every field, the Custom Resources tree, the wizard, Edit YAML or the
+  delete items, and they keep an in-place installation of this checkout that is
+  enabled, and install it otherwise.
 
 The tests are deterministic, so nothing retries them: the config sets no
 `retry`, and the workflow runs the step once, under `timeout 600`. A retry
