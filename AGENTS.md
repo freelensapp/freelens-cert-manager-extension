@@ -146,9 +146,9 @@ examples/cert-manager/           # Objects that show the views on a cluster with
 docs/                            # The commands of cert-manager, and a guide to the extension API
 ```
 
-Build output goes to `dist/`: `main.js` and `renderer.js`, with source maps.
-There is no `renderer.css`, because the components have no stylesheet ("CSS").
-`main` and `renderer` in `package.json` point at the two entries.
+Build output goes to `dist/`: `main.js` and `renderer.js`, with source maps,
+and `renderer.css`, with the rules of `ErrorPage` ("CSS"). `main` and
+`renderer` in `package.json` point at the two entries.
 
 ## CRD KubeObject Pattern
 
@@ -354,7 +354,8 @@ gone from the Custom Resources tree.
   not follow the filter, so a row that appeared above the list while the menu is
   open would leave it on top of the filter. It counts `contextItems`, what the list
   shows: `items` keeps the objects of the namespaces selected before.
-- **Styles** are inline `style` props; there are no CSS modules ("CSS").
+- **Styles**: the components of the extension use inline `style` props, and
+  `ErrorPage` of the template its CSS module, `error-page.module.scss` ("CSS").
 - **Icons** are components in `src/renderer/components/icons.tsx` that return an
   inline 16x16 SVG with its own colors. They are rendered directly, and not
   through the `svg` prop of `Renderer.Component.Icon`, which fills every shape
@@ -390,9 +391,10 @@ mechanism; this is the list to check a change against.
   `Renderer`, which is `undefined` in main, so importing one there throws when
   Freelens evaluates `dist/main.js`. `pnpm build` and `pnpm type:check` pass
   ("CRD KubeObject Pattern").
-- **One CSS asset at most, `dist/renderer.css`.** The extension has none today.
-  Any other name, or a second asset, leaves the extension unstyled. Nothing
-  checks it; look at `dist/` after a change to the CSS setup ("CSS").
+- **One CSS asset at most, `dist/renderer.css`.** It holds the rules of
+  `ErrorPage`. Any other name, or a second asset, leaves the extension
+  unstyled. Nothing checks it; look at `dist/` after a change to the CSS setup
+  ("CSS").
 - **One tsconfig per environment.** Each program has only its runtime's `lib`
   and `types`, and no declaration may load Node into the renderer or the DOM
   into main; otherwise a wrong API type-checks and is `undefined` at runtime.
@@ -551,18 +553,21 @@ The host links the stylesheet named after the renderer entry, `renderer.css`
 next to `renderer.js`. Library mode extracts the CSS of the whole bundle into
 that one file (`build.lib.cssFileName`). A build that emits more than one CSS
 asset, or a differently named one, leaves the extension unstyled. The
-components here style themselves with inline `style` props, so the build emits
-no `renderer.css`. A component that gets a stylesheet imports its CSS module
-for the class names only and renders no `<style>` tag; the rules reach the page
-through `renderer.css`. CSS modules use `camelCaseOnly` class names.
+components of the extension style themselves with inline `style` props;
+`ErrorPage` of the template imports the CSS module `error-page.module.scss`, so
+the build emits `renderer.css` with its rules. A component that gets a
+stylesheet imports its CSS module for the class names only and renders no
+`<style>` tag; the rules reach the page through `renderer.css`. CSS modules use
+`camelCaseOnly` class names.
 
 ### CSS module declarations
 
 `build/vite-plugin-css-module-declarations.mjs` writes `x.module.d.scss.ts`
 next to every `x.module.scss` the renderer build imports, in `vite build` and
-in watch mode. There is no CSS module today; the plugin stays so that one that
-is added gets its declaration. A CSS module may be an SCSS module,
-`x.module.scss`, or a plain one, `x.module.css`, which gets
+in watch mode. The one CSS module today is
+`src/renderer/components/error-page.module.scss` of `ErrorPage`, with its
+committed declaration `error-page.module.d.scss.ts`. A CSS module may be an
+SCSS module, `x.module.scss`, or a plain one, `x.module.css`, which gets
 `x.module.d.css.ts`; an extension may have both. `knip.jsonc`, `clean:dts` and
 the type check cover either kind. The plugin knows Less and Stylus modules
 too, but this repository has no preprocessor for them. It takes the class names
