@@ -133,7 +133,7 @@ src/
                                  # its page-level host, ResourceLink
   renderer/hooks/                # useAccessReview, whether the user may do what a menu item or a button does
   renderer/stores/               # yamlEditorStore, the state of the shared Edit YAML dialog
-  common/api/                    # Model, spec and status types of each kind, with tests, and the raw-data accessors
+  common/api/                    # Model, spec and status types of each kind, and the raw-data accessors with tests
 test/freelens-extensions.ts      # Runtime stub of @freelensapp/extensions for Vitest
 environment-tests/               # Probes for the per-environment programs
 build/                           # Vite plugins: host modules, standard decorators, CSS module declarations
@@ -172,12 +172,10 @@ subclass defines is not. So:
 - **Fields**: `src/common/api/accessors.ts` reads `spec` and `status` from the
   raw object, with a function for each kind and question: `getCertSpec`,
   `getCertStatus`, `isCertReady`, `getIssuerType`, `isCertReqApproved`,
-  `acmeStateLabel` and so on. The views use these.
-- **The getters of the classes**: the models also define getters such as
-  `secretName`, `notAfter` and `isReady`. Only the unit tests reach them, through
-  `new Certificate(...)`. On an object from the host they are `undefined`, which
-  compiles and renders an empty value, so no view reads them.
-- **Forbidden**: a new instance method or getter on a model; a fallback such as
+  `acmeStateLabel` and so on. The views use these, and `accessors.test.ts` tests
+  them on objects built with the constructors of the models.
+- **Forbidden**: an instance method or a getter on a model, which compiles and
+  is `undefined` on an object from the host; a fallback such as
   `typeof (object as any).isReady === "function" ? ...`, which always takes the
   fallback.
 
@@ -248,7 +246,8 @@ tests apply the CRDs of cert-manager v1.21.3 by default
 1. **The types and the model**, `src/common/api/<kind>-v1.ts`, with the `static
    readonly` metadata, the `declare kind` and `declare apiVersion` literals and
    the `KubeApi` and `KubeObjectStore` subclasses, exported by `index.ts`.
-2. **The accessors** in `src/common/api/accessors.ts`, for what the views read.
+2. **The accessors** in `src/common/api/accessors.ts`, for what the views read,
+   with their tests in `accessors.test.ts`.
 3. **The list page** in `src/renderer/pages/`, an `observer` that renders
    `NotInstalled` when `getStore()` throws and `YamlEditorDialogHost` next to
    its list, registered in `clusterPages` and in `clusterPageMenus`, under the

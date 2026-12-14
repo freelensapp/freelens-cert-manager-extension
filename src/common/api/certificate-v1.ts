@@ -52,50 +52,6 @@ export class Certificate extends Renderer.K8sApi.LensExtensionKubeObject<
     shortNames: ["cert"],
     title: "Certificates",
   };
-
-  get secretName(): string | undefined {
-    return this.spec.secretName;
-  }
-
-  get commonName(): string | undefined {
-    return this.spec.commonName;
-  }
-
-  get dnsNames(): string[] {
-    return this.spec.dnsNames ?? [];
-  }
-
-  get issuerRef(): { name: string; kind: string; group?: string } | undefined {
-    return this.spec.issuerRef;
-  }
-
-  get duration(): string | undefined {
-    return this.spec.duration;
-  }
-
-  get renewBefore(): string | undefined {
-    return this.spec.renewBefore;
-  }
-
-  get notAfter(): string | undefined {
-    return this.status?.notAfter;
-  }
-
-  get notBefore(): string | undefined {
-    return this.status?.notBefore;
-  }
-
-  get renewalTime(): string | undefined {
-    return this.status?.renewalTime;
-  }
-
-  get isReady(): boolean {
-    return (this.status?.conditions ?? []).some((c) => c.type === "Ready" && c.status === "True");
-  }
-
-  get readyMessage(): string | undefined {
-    return (this.status?.conditions ?? []).find((c) => c.type === "Ready")?.message;
-  }
 }
 
 export class CertificateApi extends Renderer.K8sApi.KubeApi<Certificate> {}

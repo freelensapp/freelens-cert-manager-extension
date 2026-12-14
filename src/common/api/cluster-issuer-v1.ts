@@ -39,23 +39,6 @@ export class ClusterIssuer extends Renderer.K8sApi.LensExtensionKubeObject<
     shortNames: [],
     title: "ClusterIssuers",
   };
-
-  get isReady(): boolean {
-    return (this.status?.conditions ?? []).some((c) => c.type === "Ready" && c.status === "True");
-  }
-
-  get readyMessage(): string | undefined {
-    return (this.status?.conditions ?? []).find((c) => c.type === "Ready")?.message;
-  }
-
-  get issuerType(): string {
-    if (this.spec.acme) return "ACME";
-    if (this.spec.ca) return "CA";
-    if (this.spec.selfSigned) return "SelfSigned";
-    if (this.spec.vault) return "Vault";
-    if (this.spec.venafi) return "Venafi";
-    return "Unknown";
-  }
 }
 
 export class ClusterIssuerApi extends Renderer.K8sApi.KubeApi<ClusterIssuer> {}
