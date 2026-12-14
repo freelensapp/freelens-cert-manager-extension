@@ -40,42 +40,6 @@ export class CertificateRequest extends Renderer.K8sApi.LensExtensionKubeObject<
     shortNames: ["cr"],
     title: "CertificateRequests",
   };
-
-  get issuerRef(): { name: string; kind: string; group?: string } | undefined {
-    return this.spec.issuerRef;
-  }
-
-  get duration(): string | undefined {
-    return this.spec.duration;
-  }
-
-  get isCA(): boolean {
-    return this.spec.isCA === true;
-  }
-
-  get usages(): string[] {
-    return this.spec.usages ?? [];
-  }
-
-  get isReady(): boolean {
-    return (this.status?.conditions ?? []).some((c) => c.type === "Ready" && c.status === "True");
-  }
-
-  get isDenied(): boolean {
-    return (this.status?.conditions ?? []).some((c) => c.type === "Denied" && c.status === "True");
-  }
-
-  get isApproved(): boolean {
-    return (this.status?.conditions ?? []).some((c) => c.type === "Approved" && c.status === "True");
-  }
-
-  get failureTime(): string | undefined {
-    return this.status?.failureTime;
-  }
-
-  get readyMessage(): string | undefined {
-    return (this.status?.conditions ?? []).find((c) => c.type === "Ready")?.message;
-  }
 }
 
 export class CertificateRequestApi extends Renderer.K8sApi.KubeApi<CertificateRequest> {}
