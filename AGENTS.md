@@ -79,8 +79,8 @@ keeps it on the version of the Freelens catalog.
 pnpm settings live in `pnpm-workspace.yaml`: `allowBuilds` for the
 dependencies with install scripts (a new one must be listed there with `true`
 or `false`, or `pnpm install` fails), the default `minimumReleaseAge` of one
-day, with `@freelensapp/extensions` and the exact Electron version Freelens
-let in early excluded, and `strictPeerDependencies`, which fails the install
+day, with `@freelensapp/extensions` and every version of `electron`
+excluded, as in Freelens, and `strictPeerDependencies`, which fails the install
 when a copy of a shared library is outside the peer range that
 `@freelensapp/extensions` declares for it.
 
