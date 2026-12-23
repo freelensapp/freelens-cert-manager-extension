@@ -1,8 +1,7 @@
 // @vitest-environment jsdom
 
-import { act } from "react";
-import { createRoot, type Root } from "react-dom/client";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { cleanup, render } from "@testing-library/react";
+import { afterEach, describe, expect, it } from "vitest";
 import { CertHealthSummary } from "./cert-health-summary";
 
 import type { CertificateStore } from "../../common/api";
@@ -10,28 +9,17 @@ import type { CertificateStore } from "../../common/api";
 const readyCertificate = { status: { conditions: [{ type: "Ready", status: "True" }] } };
 const failingCertificate = { status: { conditions: [{ type: "Ready", status: "False" }] } };
 
+function renderWith(store: { items: unknown[]; contextItems: unknown[] }) {
+  const { container } = render(<CertHealthSummary store={store as unknown as CertificateStore} />);
+
+  return container.firstElementChild as HTMLElement | null;
+}
+
+afterEach(() => {
+  cleanup();
+});
+
 describe("CertHealthSummary", () => {
-  let container: HTMLDivElement;
-  let root: Root;
-
-  function renderWith(store: { items: unknown[]; contextItems: unknown[] }) {
-    act(() => root.render(<CertHealthSummary store={store as unknown as CertificateStore} />));
-
-    return container.firstElementChild as HTMLElement | null;
-  }
-
-  beforeEach(() => {
-    (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
-    container = document.createElement("div");
-    document.body.append(container);
-    root = createRoot(container);
-  });
-
-  afterEach(() => {
-    act(() => root.unmount());
-    container.remove();
-  });
-
   it("keeps its row, hidden and with its tiles, when it has nothing to count", () => {
     const row = renderWith({ items: [], contextItems: [] });
 

@@ -6,11 +6,6 @@
 import { Renderer } from "@freelensapp/extensions";
 import { Certificate, CertificateRequest, Challenge, ClusterIssuer, Issuer, Order } from "../common/api";
 import {
-  withDetailsErrorBoundary,
-  withMenuItemErrorBoundary,
-  withPageErrorBoundary,
-} from "./components/error-boundary";
-import {
   IconCertificate,
   IconCertificateRequest,
   IconCertManager,
@@ -47,7 +42,7 @@ import { OrdersPage } from "./pages/orders-page";
 export default class CertManagerRenderer extends Renderer.LensExtension {
   customResources = [Certificate, CertificateRequest, Issuer, ClusterIssuer, Order, Challenge];
 
-  kubeObjectDetailItems: Renderer.LensExtension["kubeObjectDetailItems"] = [
+  kubeObjectDetailItems = [
     Renderer.K8sApi.detailsFor(Certificate, {
       priority: 10,
       Details: CertificateDetails,
@@ -72,9 +67,9 @@ export default class CertManagerRenderer extends Renderer.LensExtension {
       priority: 10,
       Details: ChallengeDetails,
     }),
-  ].map((registration) => withDetailsErrorBoundary(this, registration));
+  ];
 
-  clusterPages: Renderer.LensExtension["clusterPages"] = [
+  clusterPages = [
     {
       id: "cert-manager-certificates",
       components: {
@@ -111,9 +106,9 @@ export default class CertManagerRenderer extends Renderer.LensExtension {
         Page: () => <ChallengesPage />,
       },
     },
-  ].map((registration) => withPageErrorBoundary(this, registration));
+  ];
 
-  kubeObjectMenuItems: Renderer.LensExtension["kubeObjectMenuItems"] = [
+  kubeObjectMenuItems = [
     Renderer.K8sApi.menuItemFor(Certificate, {
       MenuItem: CertificateForceRenewMenuItem,
     }),
@@ -150,7 +145,7 @@ export default class CertManagerRenderer extends Renderer.LensExtension {
     Renderer.K8sApi.menuItemFor(Challenge, {
       MenuItem: ChallengeDeleteStuckMenuItem,
     }),
-  ].map((registration) => withMenuItemErrorBoundary(this, registration));
+  ];
 
   clusterPageMenus = [
     {
