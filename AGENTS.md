@@ -132,11 +132,14 @@ src/
   renderer/menus/                # One file per menu item; ResourceEditYamlMenuItem is the Edit YAML of every kind
   renderer/components/           # Icons, ValidityBar, CertHealthSummary, the Certificate wizard, CertificateSecret
                                  # (the Secret's certificates through the host's SecretCertificates),
+                                 # CertificateIngresses, IssuanceChain, read-failure (the text of a failed read),
                                  # YamlEditorDialog with its page-level host, ResourceLink
   renderer/hooks/                # useAccessReview, whether the user may do what a menu item or a button does
   renderer/stores/               # yamlEditorStore, the state of the shared Edit YAML dialog
   common/api/                    # Model, spec and status types of each kind, and the raw-data accessors with tests
 test/freelens-extensions.ts      # Runtime stub of @freelensapp/extensions for Vitest
+test/kube-object-store.ts        # Store of the tests, whose loads fail as those of the host do
+test/request-errors.ts           # What a failed request rejects with, one value per shape
 environment-tests/               # Probes for the per-environment programs
 build/                           # Vite plugins: host modules, standard decorators, CSS module declarations
 integration/__tests__/           # Integration tests, run against Freelens dev over CDP, and their shared module
@@ -337,6 +340,23 @@ gone from the Custom Resources tree.
   subresource through `Renderer.K8sApi.KubeJsonApi.forCluster`, with the
   `Issuing`, `Approved` or `Denied` condition. The delete items call
   `api.delete`. Each one asks first with `Renderer.Component.ConfirmDialog`.
+- **Reads that fail**: a view tells an object that could not be read from one that
+  is not there, and gives the reason in its place, never in a notification.
+  `readFailureText` of `src/renderer/components/read-failure.ts` makes the text for
+  every view: "cannot read (no permission)" for a 403 by
+  `Renderer.K8sApi.getStatusCode`, "cannot read" with the message of the innermost
+  cause for anything else. A GET answered 403 rejects with a plain `Status` object,
+  so `String(error)` shows `[object Object]`, and the message of a load error of a
+  store, "Failed to load ...", leaves the reason to its `cause`.
+  - A list: `loadFailureText(store)`, read while an `observer` renders. The view
+    looks in the store first, and asks for the failure only for what is not there:
+    `loadErrors` belongs to the store, and a list page that loads several namespaces
+    leaves the errors of the others in it.
+  - One object by name, the Secret of a Certificate and the Order of a stuck
+    Challenge: a 404 is an object that is not there, anything else a failed read.
+  - `explainIssuance` takes the text for every kind that could not be read. A cause
+    that rests on the absence of such an object is `unknown`, and the explanation
+    names the kind and the reason.
 - **Links** between objects are `ResourceLink` buttons, which open the details of
   a self link with `Renderer.Navigation.showDetails`. The lists of owned objects
   read the store of the other kind and show what it has loaded.
@@ -420,6 +440,13 @@ mechanism; this is the list to check a change against.
   with. An `observer` that reads the items while it renders follows them; a
   memo needs a key such as the ids and `resourceVersion`s of the objects. It
   shows only on a cluster whose objects change while the view is open.
+- **`loadAll` never rejects, and an empty store is not an empty list.** The host
+  catches every error of a load, so a `catch` around `loadAll` never runs, and a
+  view that then finds nothing in the store shows a refused list as "none". The
+  errors are in `store.loadErrors`, empty also after an aborted load. Every
+  `loadAll` and `subscribe` passes `onLoadFailure`, even an empty function:
+  without it a refused list resets the store, which the pages of the host and of
+  the extension share ("Renderer Components").
 - **An effect creates what its cleanup aborts or releases.** Freelens dev
   renders in `React.StrictMode`, which runs an effect, cleans it up and runs
   it again on the same instance. An `AbortController` kept in a `useRef` is
@@ -702,7 +729,11 @@ mocks. The `alias` in `vitest.config.ts` points the import at
 import. The stub covers only what the tests use, at runtime only; the type
 check still uses the real declaration. So a test that reaches a member the stub
 lacks compiles and fails on `undefined`: add the member to the stub, as small as
-the test needs. The other host modules are not stubbed: `react`, `mobx` and
+the test needs. `getStatusCode` is the exception: the stub has the whole logic
+of the host at `v2.2.0`, with the class it tests for, so that a test of a failed
+request sees the code that Freelens gives. Compare it with
+`packages/utility-features/json-api/src/json-api.ts` of freelensapp/freelens when
+the host is updated. The other host modules are not stubbed: `react`, `mobx` and
 `mobx-react` resolve to the devDependencies, the host's versions.
 
 Vitest runs the development build of mobx, so a test that imports

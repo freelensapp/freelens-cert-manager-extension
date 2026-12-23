@@ -74,8 +74,12 @@ cluster sidebar, so each of them is listed once, under Cert Manager.
 
 The pages list and watch the six kinds. The details of a Certificate also read
 the Secret it names, for the X.509 data, and list the Ingresses of its
-namespace. Without those permissions the two sections stay empty, and the rest
-of the panel works.
+namespace, and the Issuance section of the details lists the objects of the
+issuance. What the current user may not read shows as "cannot read (no
+permission)" in its place, and what failed for another reason as "cannot read"
+with that reason; the rest of the panel works. When a Certificate is not Ready
+and the cause depends on an object that could not be read, the cause is given as
+unknown, with the name of that object.
 
 The actions below write to the cluster, and each needs its own permission. An
 action the current user is not allowed to do is hidden: its menu item and
@@ -217,7 +221,9 @@ Every action on an existing object, except Edit YAML, asks first:
   working, are recreated by cert-manager, so it offers **Delete**; a failed
   Order (`invalid`, `expired` or `errored`), or a Challenge of one, restarts
   nothing, so when the Order belongs to a Certificate it offers **Open
-  Certificate** instead, to Force Renew there. A deleted Challenge can wait in
+  Certificate** instead, to Force Renew there. When the Order of a Challenge is
+  gone, nothing recreates the Challenge; when the Order could not be read, the
+  dialog says why and promises no retry. A deleted Challenge can wait in
   `Terminating` until its solver resources are cleaned up.
 - **Edit YAML**, on all six kinds, opens the metadata and the spec of the object
   in an editor and saves them with an update.
