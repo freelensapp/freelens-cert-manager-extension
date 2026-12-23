@@ -129,6 +129,20 @@ describe("buildIssuanceChain", () => {
     ]);
   });
 
+  it("gives the reason with the step, and shows an object that is there whatever failed", () => {
+    const failed = { readable: false, failure: "cannot read (no permission)" };
+    const certificate = { Certificate: [node("Certificate", "c1")] };
+
+    expect(buildIssuanceChain("c1", sources(certificate, { CertificateRequest: failed }))[1]).toEqual({
+      kind: "CertificateRequest",
+      unavailable: true,
+      failure: "cannot read (no permission)",
+    });
+    expect(
+      shape(buildIssuanceChain("c1", sources(full, { CertificateRequest: failed, Order: failed, Challenge: failed }))),
+    ).toEqual(["Certificate:c1*", "CertificateRequest:r2", "Order:o1", "Challenge:h1"]);
+  });
+
   it("marks an unreadable ancestor when viewing a lower object", () => {
     const s = sources(
       { CertificateRequest: [node("CertificateRequest", "r1", { ownerUids: ["c1"], revision: 1 })] },

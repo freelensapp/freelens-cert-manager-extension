@@ -7,11 +7,15 @@
  * message. It loads and watches the four stores itself — the panels never
  * opened a store before, so the old owned-object rows only filled in after the
  * matching list page had been visited, and then went stale.
+ *
+ * Whether a kind could be read comes from `loadErrors` of its store, read while
+ * the component renders, so it follows every load of the store, also one that a
+ * list page starts.
  */
 
 import { Renderer } from "@freelensapp/extensions";
 import { observer } from "mobx-react";
-import { useEffect, useState } from "react";
+import { useEffect } from "react";
 import { Certificate, CertificateRequest, Challenge, ClusterIssuer, Issuer, Order } from "../../common/api";
 import {
   acmeStateLabel,
@@ -19,6 +23,8 @@ import {
   getCertSpec,
   getCertStatus,
   getChallengeStatus,
+  getClusterIssuerType,
+  getIssuerType,
   getOrderStatus,
   isCertReady,
   isCertReqApproved,
@@ -33,6 +39,7 @@ import {
   explainIssuance,
   type IssuanceInput,
   type IssuanceStep,
+  type KnownStep,
   type OrderFacts,
   type RequestFacts,
 } from "./explain-issuance";
@@ -43,10 +50,18 @@ import {
   type ChainNode,
   type ChainSources,
 } from "./issuance-chain-walk";
+import { loadFailureText } from "./read-failure";
 import { certReqSelfLink, certSelfLink, challengeSelfLink, orderSelfLink } from "./resource-link";
 
 type AnyObj = Renderer.K8sApi.KubeObject;
 type Store = Renderer.K8sApi.KubeObjectStore<AnyObj>;
+
+/**
+ * Passed to every load and watch, although the errors are read from
+ * `loadErrors`: without a callback a refused list resets the store, which the
+ * list pages share.
+ */
+const onLoadFailure = () => {};
 
 const REVISION_ANNOTATION = "cert-manager.io/certificate-revision";
 
@@ -144,8 +159,8 @@ function issuerSelfLink(kind: string, ns: string, name: string): string {
 /**
  * Builds the raw facts of the chain for explainIssuance: the Certificate, the
  * request at revision+1 and, under it, the Order with its Challenges, matched
- * by uid. The issuer, when its group is cert-manager.io's and its store is
- * readable, comes from issuerFacts.
+ * by uid. What concerns the issuer, and what could not be read, comes from the
+ * component.
  */
 function issuanceInput(
   cert: AnyObj,
@@ -153,8 +168,7 @@ function issuanceInput(
   requests: AnyObj[],
   orders: AnyObj[],
   challenges: AnyObj[],
-  issuer: IssuanceInput["issuer"],
-  unreadable: IssuanceInput["unreadable"],
+  rest: Pick<IssuanceInput, "issuer" | "withoutOrder" | "unreadable">,
 ): IssuanceInput {
   const certStatus = getCertStatus(cert);
   const certificate: CertFacts = {
@@ -197,7 +211,7 @@ function issuanceInput(
     }
   }
 
-  return { certificate, request, order, issuer, unreadable };
+  return { certificate, request, order, ...rest };
 }
 
 function ChainLink({ node, current }: { node: ChainNode; current: boolean }) {
@@ -224,7 +238,7 @@ function ChainLink({ node, current }: { node: ChainNode; current: boolean }) {
   );
 }
 
-const STATE_LABEL: Record<Explanation["state"], string> = {
+const STATE_LABEL: Record<KnownStep["state"], string> = {
   failed: "Failed at",
   blocked: "Blocked at",
   waiting: "Waiting at",
@@ -254,15 +268,35 @@ function StepLink({ step, link }: { step: IssuanceStep; link: string }) {
 function IssuanceExplanation({ explanation }: { explanation: Explanation }) {
   return (
     <>
-      <Renderer.Component.DrawerItem name={STATE_LABEL[explanation.state]}>
-        <StepLink step={explanation.step} link={explanation.link} />
-      </Renderer.Component.DrawerItem>
+      {explanation.state === "unknown" ? (
+        <Renderer.Component.DrawerItem name="Cause">unknown</Renderer.Component.DrawerItem>
+      ) : (
+        <Renderer.Component.DrawerItem name={STATE_LABEL[explanation.state]}>
+          <StepLink step={explanation.step} link={explanation.link} />
+        </Renderer.Component.DrawerItem>
+      )}
 
-      <Renderer.Component.DrawerItem name="Reported">
-        {explanation.reported ?? (explanation.pointToEvents ? "none reported — see its Events" : "none reported")}
-      </Renderer.Component.DrawerItem>
+      {explanation.unread?.map(({ step, reason }) => (
+        <Renderer.Component.DrawerItem key={step} name="Not read">
+          {`${step}: ${reason}`}
+        </Renderer.Component.DrawerItem>
+      ))}
 
-      <Renderer.Component.DrawerItem name="Next step">{explanation.nextStep}</Renderer.Component.DrawerItem>
+      {explanation.state === "unknown" ? (
+        explanation.reported && (
+          <Renderer.Component.DrawerItem name="Reported">
+            {`${explanation.reported} (by the ${explanation.reportedBy})`}
+          </Renderer.Component.DrawerItem>
+        )
+      ) : (
+        <>
+          <Renderer.Component.DrawerItem name="Reported">
+            {explanation.reported ?? (explanation.pointToEvents ? "none reported — see its Events" : "none reported")}
+          </Renderer.Component.DrawerItem>
+
+          <Renderer.Component.DrawerItem name="Next step">{explanation.nextStep}</Renderer.Component.DrawerItem>
+        </>
+      )}
 
       {explanation.lastFailureTime && (
         <Renderer.Component.DrawerItem name="Last failure">
@@ -270,13 +304,24 @@ function IssuanceExplanation({ explanation }: { explanation: Explanation }) {
         </Renderer.Component.DrawerItem>
       )}
 
-      {explanation.nextAttempt && (
+      {explanation.state !== "unknown" && explanation.nextAttempt && (
         <Renderer.Component.DrawerItem name="Next attempt">
           <Renderer.Component.LocaleDate date={explanation.nextAttempt} /> (cert-manager default)
         </Renderer.Component.DrawerItem>
       )}
     </>
   );
+}
+
+/**
+ * Loads a store for one namespace, then watches it until the controller aborts.
+ * `loadAll` never rejects: a failure is in `loadErrors`, and an aborted load
+ * resolves without one.
+ */
+function loadAndWatch(store: Store, ns: string, abort: AbortController): void {
+  void store.loadAll({ namespaces: [ns], reqInit: { signal: abort.signal }, onLoadFailure }).then(() => {
+    if (!abort.signal.aborted) store.subscribe({ abortController: abort, onLoadFailure });
+  });
 }
 
 export const IssuanceChain = observer(function IssuanceChain({ object, kind }: { object: AnyObj; kind: ChainKind }) {
@@ -294,39 +339,19 @@ export const IssuanceChain = observer(function IssuanceChain({ object, kind }: {
     }
   }
 
-  const [failed, setFailed] = useState<Partial<Record<ChainKind, boolean>>>({});
   const servedKey = CHAIN_KINDS.filter((k) => stores[k]).join(",");
 
   useEffect(() => {
     // The controller is created inside the effect, never in a ref: StrictMode's
     // first cleanup must abort only its own run, not the second's requests.
     const abort = new AbortController();
-    const disposers: Array<() => void> = [];
-    let active = true;
 
     for (const k of CHAIN_KINDS) {
       const store = stores[k];
-      if (!store) continue;
-      const onLoadFailure = () => {
-        // onLoadFailure keeps a 403 from emptying the shared store (and the open list page).
-        if (active) setFailed((f) => ({ ...f, [k]: true }));
-      };
-      store
-        .loadAll({ namespaces: [ns], reqInit: { signal: abort.signal }, onLoadFailure })
-        .then(() => {
-          if (active && !abort.signal.aborted)
-            disposers.push(store.subscribe({ abortController: abort, onLoadFailure }));
-        })
-        .catch(() => {
-          // An aborted loadAll is not a failure.
-        });
+      if (store) loadAndWatch(store, ns, abort);
     }
 
-    return () => {
-      active = false;
-      abort.abort();
-      for (const dispose of disposers) dispose();
-    };
+    return () => abort.abort();
     // Keyed on the namespace and which kinds are served; the stores are the
     // host's singletons, so a new drawer instance does not reload.
   }, [ns, servedKey]);
@@ -349,31 +374,13 @@ export const IssuanceChain = observer(function IssuanceChain({ object, kind }: {
       // not served
     }
   }
-  const [issuerFailed, setIssuerFailed] = useState(false);
-  const issuerKey = issuerRef ? `${issuerRef.kind}/${issuerRef.name}` : "";
+  const issuerKey = issuerStore && issuerRef ? `${issuerRef.kind}/${issuerRef.name}` : "";
 
   useEffect(() => {
-    const store = issuerStore;
-    if (!store) return;
+    if (!issuerStore) return;
     const abort = new AbortController();
-    let active = true;
-    let dispose: (() => void) | undefined;
-    const onLoadFailure = () => {
-      if (active) setIssuerFailed(true);
-    };
-    store
-      .loadAll({ namespaces: [ns], reqInit: { signal: abort.signal }, onLoadFailure })
-      .then(() => {
-        if (active && !abort.signal.aborted) dispose = store.subscribe({ abortController: abort, onLoadFailure });
-      })
-      .catch(() => {
-        // An aborted loadAll is not a failure.
-      });
-    return () => {
-      active = false;
-      abort.abort();
-      dispose?.();
-    };
+    loadAndWatch(issuerStore, ns, abort);
+    return () => abort.abort();
   }, [ns, issuerKey]);
 
   const sources = CHAIN_KINDS.reduce((acc, k) => {
@@ -381,7 +388,8 @@ export const IssuanceChain = observer(function IssuanceChain({ object, kind }: {
     const nodes = store ? store.getAllByNs(ns).map((obj) => toNode(k, obj)) : [];
     // Always include the current object, so the chain shows it before its store has loaded.
     if (k === kind && !nodes.some((n) => n.uid === currentUid)) nodes.push(toNode(k, object));
-    acc[k] = { nodes, readable: !!store && !failed[k], served: !!store };
+    const failure = store && loadFailureText(store);
+    acc[k] = { nodes, readable: !!store && !failure, failure, served: !!store };
     return acc;
   }, {} as ChainSources);
 
@@ -392,15 +400,19 @@ export const IssuanceChain = observer(function IssuanceChain({ object, kind }: {
   let explanation: Explanation | null = null;
   if (kind === "Certificate" && !isCertReady(object)) {
     let issuer: IssuanceInput["issuer"];
-    if (issuerStore && issuerRef && !issuerFailed) {
-      const candidates = issuerRef.kind === "ClusterIssuer" ? issuerStore.items : issuerStore.getAllByNs(ns);
+    // A third-party issuer group never makes an Order.
+    let withoutOrder = Boolean(issuerRef && !getIssuerStore);
+    if (issuerStore && issuerRef) {
+      const isClusterIssuer = issuerRef.kind === "ClusterIssuer";
+      const candidates = isClusterIssuer ? issuerStore.items : issuerStore.getAllByNs(ns);
       const found = candidates.find((o) => o.getName() === issuerRef.name);
       if (found) {
         issuer = {
-          ready: issuerRef.kind === "ClusterIssuer" ? isClusterIssuerReady(found) : isIssuerReady(found),
+          ready: isClusterIssuer ? isClusterIssuerReady(found) : isIssuerReady(found),
           readyMessage: readyMessage(found),
           selfLink: issuerSelfLink(issuerRef.kind, ns, issuerRef.name),
         };
+        withoutOrder = (isClusterIssuer ? getClusterIssuerType(found) : getIssuerType(found)) !== "ACME";
       }
     }
 
@@ -411,10 +423,15 @@ export const IssuanceChain = observer(function IssuanceChain({ object, kind }: {
         stores.CertificateRequest?.getAllByNs(ns) ?? [],
         stores.Order?.getAllByNs(ns) ?? [],
         stores.Challenge?.getAllByNs(ns) ?? [],
-        issuer,
         {
-          order: sources.Order.served && !sources.Order.readable,
-          challenge: sources.Challenge.served && !sources.Challenge.readable,
+          issuer,
+          withoutOrder,
+          unreadable: {
+            CertificateRequest: sources.CertificateRequest.failure,
+            Order: sources.Order.failure,
+            Challenge: sources.Challenge.failure,
+            Issuer: issuerStore && loadFailureText(issuerStore),
+          },
         },
       ),
       Date.now(),
@@ -428,7 +445,7 @@ export const IssuanceChain = observer(function IssuanceChain({ object, kind }: {
       {steps.map((step) =>
         "unavailable" in step ? (
           <Renderer.Component.DrawerItem key={`${step.kind}-unavailable`} name={KIND_LABEL[step.kind]}>
-            <span style={{ opacity: 0.7 }}>cannot read (no permission)</span>
+            <span style={{ opacity: 0.7 }}>{step.failure}</span>
           </Renderer.Component.DrawerItem>
         ) : (
           <Renderer.Component.DrawerItem key={step.node.uid} name={KIND_LABEL[step.kind]}>

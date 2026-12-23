@@ -95,7 +95,7 @@ describe("planOrderStuckDelete", () => {
 
 describe("planChallengeStuckDelete", () => {
   it("Row 2: a non-failed Challenge under a working Order is recreated — Delete", () => {
-    const plan = planChallengeStuckDelete(challenge("pending"), order("processing", withCertificate));
+    const plan = planChallengeStuckDelete(challenge("pending"), { order: order("processing", withCertificate) });
     expect(plan.action).toBe("delete");
     expect(plan.labelOk).toBe("Delete");
     expect(plan.lines.join(" ")).toContain("Its Order recreates it");
@@ -103,7 +103,7 @@ describe("planChallengeStuckDelete", () => {
   });
 
   it("Row 3: a Challenge of a failed Order opens its Certificate", () => {
-    const plan = planChallengeStuckDelete(challenge("invalid"), order("invalid", withCertificate));
+    const plan = planChallengeStuckDelete(challenge("invalid"), { order: order("invalid", withCertificate) });
     expect(plan.action).toBe("open-certificate");
     expect(plan.labelOk).toBe("Open Certificate");
     expect(plan.certificate).toEqual({ namespace: "team-a", name: "app" });
@@ -111,20 +111,38 @@ describe("planChallengeStuckDelete", () => {
   });
 
   it("Row 4: a failed Challenge under an Order still in progress promises no retry", () => {
-    const plan = planChallengeStuckDelete(challenge("invalid"), order("pending", withCertificate));
+    const plan = planChallengeStuckDelete(challenge("invalid"), { order: order("pending", withCertificate) });
     expect(plan.action).toBe("delete");
     expect(plan.lines.join(" ")).toContain("does not promise a retry");
     expect(plan.lines.join(" ")).toContain("Terminating");
   });
 
-  it("Row 4: falls back to no promise of a retry when the Order could not be read", () => {
-    const plan = planChallengeStuckDelete(challenge("pending"), null);
+  it("Row 4: promises no retry when the Challenge names no Order", () => {
+    const plan = planChallengeStuckDelete(challenge("pending", ""), null);
     expect(plan.action).toBe("delete");
     expect(plan.lines.join(" ")).toContain("does not promise a retry");
   });
 
+  it("says that nothing recreates the Challenge when its Order is gone", () => {
+    for (const state of ["pending", "invalid"] as const) {
+      const plan = planChallengeStuckDelete(challenge(state), { gone: "app-1" });
+      expect(plan.action).toBe("delete");
+      expect(plan.lines.join(" ")).toContain('Its Order "app-1" is gone; nothing recreates the Challenge');
+      expect(plan.lines.join(" ")).toContain("Terminating");
+    }
+  });
+
+  it("gives the reason and promises no retry when the Order could not be read", () => {
+    const failure = "cannot read (no permission)";
+    const plan = planChallengeStuckDelete(challenge("pending"), { name: "app-1", failure });
+    expect(plan.action).toBe("delete");
+    expect(plan.lines.join(" ")).toContain('Its Order "app-1": cannot read (no permission).');
+    expect(plan.lines.join(" ")).toContain("does not promise a retry");
+    expect(plan.lines.join(" ")).not.toContain("recreates");
+  });
+
   it("a Challenge of a failed Order with no certificate keeps Delete", () => {
-    const plan = planChallengeStuckDelete(challenge("invalid"), order("invalid", {}));
+    const plan = planChallengeStuckDelete(challenge("invalid"), { order: order("invalid", {}) });
     expect(plan.action).toBe("delete");
     expect(plan.certificate).toBeUndefined();
     expect(plan.lines.join(" ")).toContain("nothing recreates it");

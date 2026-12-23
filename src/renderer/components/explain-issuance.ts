@@ -7,9 +7,14 @@
  * only what cert-manager wrote and never guesses a cause. The 11 cases follow
  * issue #13, first match wins, for the request whose certificate-revision is
  * one past the Certificate's.
+ *
+ * An object that could not be read is not an absent one. Where a case would
+ * rest on its absence, the cause is unknown, and the explanation names what
+ * could not be read and why. What a readable Order or Challenge reports stands
+ * without the issuer, which is then named next to it.
  */
 
-export type IssuanceState = "failed" | "blocked" | "waiting";
+export type IssuanceState = "failed" | "blocked" | "waiting" | "unknown";
 export type IssuanceStep = "Certificate" | "CertificateRequest" | "Issuer" | "Order" | "Challenge";
 
 export interface Condition {
@@ -61,28 +66,54 @@ export interface IssuanceInput {
   /** That request's Order, or undefined. */
   order?: OrderFacts;
   /**
-   * The issuer of a cert-manager.io issuer group, when its store was readable;
-   * undefined when the group is a third party, or the issuer is not loaded.
+   * The issuer of a cert-manager.io issuer group; undefined when the group is a
+   * third party, or the issuer is not in its store.
    */
   issuer?: IssuerFacts;
-  /** Kinds whose store could not be read, so no cause is stated from them. */
-  unreadable?: { order?: boolean; challenge?: boolean };
+  /** The issuer is known not to be ACME: no Order exists, so none is missed. */
+  withoutOrder?: boolean;
+  /** Why the store of a kind could not be read. An object it still has is given all the same. */
+  unreadable?: Partial<Record<UnreadableStep, string>>;
 }
 
-export interface Explanation {
-  step: IssuanceStep;
-  state: IssuanceState;
-  link: string;
+/** The Certificate is the object of the panel, so it is always there. */
+export type UnreadableStep = Exclude<IssuanceStep, "Certificate">;
+
+export interface Unread {
+  step: UnreadableStep;
+  /** The text of the failed read. */
+  reason: string;
+}
+
+interface Facts {
+  /** What could not be read and could change the explanation; undefined when there is nothing. */
+  unread?: Unread[];
   /** The quoted raw field; undefined when none was reported. */
   reported?: string;
+  /** Set only on a recorded failure. */
+  lastFailureTime?: string;
+}
+
+/** No cause is stated: it depends on what could not be read. */
+export interface UnknownCause extends Facts {
+  state: "unknown";
+  unread: Unread[];
+  /** The object `reported` is quoted from, the last one of the chain that was read. */
+  reportedBy?: IssuanceStep;
+}
+
+export interface KnownStep extends Facts {
+  step: IssuanceStep;
+  state: Exclude<IssuanceState, "unknown">;
+  link: string;
   /** With no reported field, the object's Events hold the cause. */
   pointToEvents: boolean;
   nextStep: string;
-  /** Set only on a recorded failure. */
-  lastFailureTime?: string;
   /** Set only on a recorded failure, except cases 2 and 4, and not once past. */
   nextAttempt?: string;
 }
+
+export type Explanation = KnownStep | UnknownCause;
 
 const FAILED_STATES = new Set(["invalid", "expired", "errored"]);
 const HOUR_MS = 3_600_000;
@@ -125,7 +156,7 @@ export function nextAttemptAt(cert: CertFacts, now: number): string | undefined 
 }
 
 export function explainIssuance(input: IssuanceInput, now: number): Explanation | null {
-  const { certificate: cert, request, order, issuer, unreadable } = input;
+  const { certificate: cert, request, order, issuer, withoutOrder, unreadable } = input;
 
   if (isTrue(cert.conditions, "Ready")) return null;
 
@@ -134,8 +165,23 @@ export function explainIssuance(input: IssuanceInput, now: number): Explanation 
   const ready = condition(cert.conditions, "Ready");
   const recordedFailure = Boolean(cert.lastFailureTime);
   // The Last failure and Next attempt rows, shown on a recorded failure.
-  const failureBackoff = (): Pick<Explanation, "lastFailureTime" | "nextAttempt"> =>
+  const failureBackoff = (): Pick<KnownStep, "lastFailureTime" | "nextAttempt"> =>
     recordedFailure ? { lastFailureTime: cert.lastFailureTime, nextAttempt: nextAttemptAt(cert, now) } : {};
+
+  // What is not in its store although the store could not be read.
+  const missing = (step: UnreadableStep, found: unknown): Unread[] => {
+    const reason = unreadable?.[step];
+    return !found && reason ? [{ step, reason }] : [];
+  };
+  const unknown = (unread: Unread[], reportedBy?: IssuanceStep, reported?: string): UnknownCause => ({
+    state: "unknown",
+    unread,
+    ...(reported ? { reportedBy, reported } : {}),
+    ...(recordedFailure ? { lastFailureTime: cert.lastFailureTime } : {}),
+  });
+
+  const unreadRequest = missing("CertificateRequest", request);
+  if (unreadRequest.length > 0) return unknown(unreadRequest);
 
   // 1. No request yet at the target revision.
   if (!request) {
@@ -206,9 +252,12 @@ export function explainIssuance(input: IssuanceInput, now: number): Explanation 
   }
 
   const orderFailed = order !== undefined && isFailedState(order.state);
+  const unreadOrder = withoutOrder ? [] : missing("Order", order);
 
   // 5. The request failed (unless its Order failed, which case 8 explains).
   if (reqReady?.status === "False" && reqReady.reason === "Failed" && !orderFailed) {
+    // The Order may have failed too, and then holds the cause.
+    if (unreadOrder.length > 0) return unknown(unreadOrder, "CertificateRequest", reqReady.message);
     const staleFailure =
       request.failureTime !== undefined &&
       issuing?.lastTransitionTime !== undefined &&
@@ -232,17 +281,24 @@ export function explainIssuance(input: IssuanceInput, now: number): Explanation 
     return blocked("Issuer", issuer.selfLink, issuer.readyMessage);
   }
 
+  const unreadIssuer = missing("Issuer", issuer);
+
   // 7. No Order.
   if (!order) {
-    if (unreadable?.order) {
-      return waiting("CertificateRequest", request.selfLink, undefined); // cannot read the Order: no cause stated
-    }
+    const unread = [...unreadIssuer, ...unreadOrder];
+    if (unread.length > 0) return unknown(unread, "CertificateRequest", reqReady?.message);
     return reqReady?.message
       ? blocked("CertificateRequest", request.selfLink, reqReady.message)
       : waiting("CertificateRequest", request.selfLink, undefined);
   }
 
   const failedChallenge = order.challenges.find((ch) => isFailedState(ch.state));
+  const unreadChallenge = missing("Challenge", order.challenges.length > 0);
+  // Named next to what an Order or a Challenge reports.
+  const alsoUnread = unreadIssuer.length > 0 ? { unread: unreadIssuer } : {};
+
+  // A Challenge holds the reason its Order failed or does not go on (cases 8 to 11).
+  if (unreadChallenge.length > 0) return unknown([...unreadIssuer, ...unreadChallenge], "Order", order.reason);
 
   // 8. The Order failed.
   if (isFailedState(order.state)) {
@@ -255,6 +311,7 @@ export function explainIssuance(input: IssuanceInput, now: number): Explanation 
         pointToEvents: !failedChallenge.reason,
         nextStep: NEXT_STEP.forceRenew,
         ...failureBackoff(),
+        ...alsoUnread,
       };
     }
     return {
@@ -265,6 +322,7 @@ export function explainIssuance(input: IssuanceInput, now: number): Explanation 
       pointToEvents: !order.reason,
       nextStep: NEXT_STEP.forceRenew,
       ...failureBackoff(),
+      ...alsoUnread,
     };
   }
 
@@ -278,25 +336,33 @@ export function explainIssuance(input: IssuanceInput, now: number): Explanation 
       pointToEvents: !failedChallenge.reason,
       nextStep: NEXT_STEP.inProgress,
       ...failureBackoff(),
+      ...alsoUnread,
     };
   }
 
-  // 10. A Challenge is still being solved.
   const pendingChallenge = order.challenges[0];
+
+  // Nothing failed and nothing is reported: an issuer that is not Ready would explain it.
+  if (unreadIssuer.length > 0 && !(pendingChallenge ?? order).reason) return unknown(unreadIssuer);
+
+  // 10. A Challenge is still being solved.
   if (pendingChallenge) {
-    return pendingChallenge.reason
-      ? blocked("Challenge", pendingChallenge.selfLink, pendingChallenge.reason)
-      : waiting("Challenge", pendingChallenge.selfLink, undefined);
+    return {
+      ...(pendingChallenge.reason
+        ? blocked("Challenge", pendingChallenge.selfLink, pendingChallenge.reason)
+        : waiting("Challenge", pendingChallenge.selfLink, undefined)),
+      ...alsoUnread,
+    };
   }
 
   // 11. Waiting at the Order.
-  return waiting("Order", order.selfLink, order.reason);
+  return { ...waiting("Order", order.selfLink, order.reason), ...alsoUnread };
 }
 
-function blocked(step: IssuanceStep, link: string, reported: string | undefined): Explanation {
+function blocked(step: IssuanceStep, link: string, reported: string | undefined): KnownStep {
   return { step, state: "blocked", link, reported, pointToEvents: !reported, nextStep: NEXT_STEP.fixReported };
 }
 
-function waiting(step: IssuanceStep, link: string, reported: string | undefined): Explanation {
+function waiting(step: IssuanceStep, link: string, reported: string | undefined): KnownStep {
   return { step, state: "waiting", link, reported, pointToEvents: !reported, nextStep: NEXT_STEP.wait };
 }
