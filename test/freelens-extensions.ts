@@ -121,28 +121,121 @@ function SecretCertificates({ data }: SecretCertificatesProps) {
   );
 }
 
+interface LocaleDateProps {
+  date: string;
+}
+
+function LocaleDate({ date }: LocaleDateProps) {
+  return React.createElement("span", null, date);
+}
+
+/**
+ * What a request rejects with when it is answered with a status outside 2xx,
+ * unless it is a GET answered 403: `JsonApiErrorParsed` of
+ * `packages/utility-features/json-api/src/json-api.ts` in freelensapp/freelens
+ * at v2.2.0. It is not part of the extension API; `getStatusCode` below tests
+ * for the class, and tests construct it.
+ */
+export class JsonApiErrorParsed {
+  isUsedForNotification = false;
+
+  constructor(
+    private error: { code?: number; message?: string } | string | DOMException,
+    private messages: string[],
+    private readonly responseStatus?: number,
+  ) {}
+
+  get isAborted() {
+    return (this.error as { code?: number }).code === DOMException.ABORT_ERR;
+  }
+
+  get status(): number | undefined {
+    return this.responseStatus;
+  }
+
+  get code(): number | undefined {
+    const code = isObject(this.error) ? (this.error as { code?: number }).code : undefined;
+
+    return typeof code === "number" ? code : this.status;
+  }
+
+  toString() {
+    return this.messages.join("\n");
+  }
+}
+
+function isObject(value: unknown): value is object {
+  return typeof value === "object" && value !== null;
+}
+
+function isKubeStatus(value: object): value is { kind: "Status"; code: number } {
+  return "kind" in value && value.kind === "Status" && "code" in value && typeof value.code === "number";
+}
+
+/**
+ * The logic of `getStatusCode` of the host at v2.2.0, in the same file as
+ * `JsonApiErrorParsed`, and not a simplified one: a test of a failed request
+ * must see the code, or its absence, that Freelens gives for the same value.
+ */
+function getStatusCode(error: unknown): number | undefined {
+  const seen = new Set<object>();
+  let current = error;
+
+  while (isObject(current) && !seen.has(current)) {
+    seen.add(current);
+
+    if (current instanceof JsonApiErrorParsed) {
+      return current.isAborted ? undefined : current.code;
+    }
+
+    if (isKubeStatus(current)) {
+      return current.code;
+    }
+
+    if (!(current instanceof Error)) {
+      return undefined;
+    }
+
+    current = current.cause;
+  }
+
+  return undefined;
+}
+
 /** Captures the body posted to SelfSubjectAccessReview; tests set its result. */
 export const kubeJsonApiPost = vi.fn();
 
 export const Renderer = {
   Component: {
+    // Captures the parameters; a test renders their message.
+    ConfirmDialog: { open: vi.fn() },
     Dialog,
     DrawerItem,
     DrawerTitle,
     Icon,
+    LocaleDate,
     MenuItem,
     MonacoEditor,
     KubeObjectListLayout,
+    Notifications: { error: vi.fn() },
     SecretCertificates,
   },
   Catalog: {
     getActiveCluster: () => ({ id: "test-cluster" }),
+  },
+  Navigation: {
+    showDetails: vi.fn(),
   },
   K8sApi: {
     KubeObject: LensExtensionKubeObject,
     LensExtensionKubeObject,
     KubeApi: class KubeApi {},
     KubeObjectStore: class KubeObjectStore {},
+    getStatusCode,
+    // A test that reads the Ingresses replaces the getter with a store of its own.
+    get ingressStore(): unknown {
+      throw new Error("The test sets no ingressStore");
+    },
     // Read by name in CertificateSecret; tests set its resolved value per case.
     secretsApi: {
       get: vi.fn(),
