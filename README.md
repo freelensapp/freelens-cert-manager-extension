@@ -431,8 +431,8 @@ Optional variables:
 
 - [`docs/understanding-cert-manager.md`](docs/understanding-cert-manager.md):
   the `kubectl` and `cmctl` commands for cert-manager.
-- [`docs/extension-development-guide.md`](docs/extension-development-guide.md):
-  the Freelens v2 extension API, as this extension uses it.
+- [Freelens extension documentation](https://github.com/freelensapp/freelens/tree/main/docs/extensions):
+  the extension API of Freelens.
 
 ## License
 

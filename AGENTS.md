@@ -84,6 +84,27 @@ excluded, as in Freelens, and `strictPeerDependencies`, which fails the install
 when a copy of a shared library is outside the peer range that
 `@freelensapp/extensions` declares for it.
 
+### Freelens Documentation
+
+The extension API and the work around it are documented in
+freelensapp/freelens. Link to the sources below rather than copy them into
+`docs/`, where a copy goes stale with the next Freelens.
+
+- [`docs/extensions/`](https://github.com/freelensapp/freelens/tree/main/docs/extensions):
+  `api.md` is the contract of the API, whose sections this file quotes as C3,
+  C6 and so on, `migrating-from-v1.md` has what changed since v1 and its
+  pitfalls, and `binaries.md` is about the binaries an extension brings. Read them at the
+  tag of the release in `engines.freelens`: `main` can describe a member that
+  this release does not have.
+- [freelensapp/freelens-example-extension](https://github.com/freelensapp/freelens-example-extension):
+  the build, the type check, the tests and the workflows, with the reasons in
+  its `AGENTS.md`.
+- [The Skills category of GitHub Discussions](https://github.com/freelensapp/freelens/discussions/categories/skills):
+  the procedures for a coding agent, among them the upgrade to a new Freelens
+  API ([#3488](https://github.com/freelensapp/freelens/discussions/3488)) and
+  the release of an extension
+  ([#3482](https://github.com/freelensapp/freelens/discussions/3482)).
+
 ## Common Commands
 
 ```bash
@@ -147,7 +168,7 @@ build/                           # Vite plugins: host modules, standard decorato
 integration/__tests__/           # Integration tests, run against Freelens dev over CDP, and their shared module
 integration/fixtures/            # Test objects of the integration tests, one of each kind
 examples/cert-manager/           # Objects that show the views on a cluster with cert-manager (kubectl apply -f)
-docs/                            # The commands of cert-manager, and a guide to the extension API
+docs/                            # The commands of cert-manager
 ```
 
 Build output goes to `dist/`: `main.js` and `renderer.js`, with source maps,
