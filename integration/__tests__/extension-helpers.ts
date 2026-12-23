@@ -922,6 +922,39 @@ export function patchResource(resource: string, name: string, patch: object, { s
 }
 
 /**
+ * The `lastTransitionTime` of a condition, as the API stores it.
+ */
+export function conditionTransitionTime(resource: string, name: string, type: string): string {
+  const path = `jsonpath={.status.conditions[?(@.type=="${type}")].lastTransitionTime}`;
+
+  return kubectl("get", resource, name, "-n", testNamespace, "-o", path).trim();
+}
+
+/**
+ * Creates a resource with the spec of an existing one, in the namespace of the
+ * test objects, as cert-manager creates the next request or Order: no controller
+ * runs, so a test does that part itself.
+ */
+export function createFrom(source: ResourceSource, metadata: { name: string; [field: string]: unknown }) {
+  const manifest = JSON.stringify({ ...source, metadata });
+
+  runKubectl(["create", "-n", testNamespace, "-f", "-"], { input: manifest });
+}
+
+export interface ResourceSource {
+  apiVersion: string;
+  kind: string;
+  spec: unknown;
+}
+
+/** What `createFrom` takes from a resource, read before the resource is deleted. */
+export function resourceSource(resource: string, name: string): ResourceSource {
+  const { apiVersion, kind, spec } = JSON.parse(kubectl("get", resource, name, "-n", testNamespace, "-o", "json"));
+
+  return { apiVersion, kind, spec };
+}
+
+/**
  * Waits until the value of an item of the open details drawer equals the
  * expected text, for a value that a watch updates in place.
  */

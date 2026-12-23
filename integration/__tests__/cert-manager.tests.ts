@@ -17,8 +17,10 @@ import {
   certTileStyle,
   clickCertTile,
   clickMenuItem,
+  conditionTransitionTime,
   confirmDialog,
   connectApp,
+  createFrom,
   detailsDrawer,
   detailsItemValue,
   detailsObjectLink,
@@ -34,6 +36,7 @@ import {
   openRowMenu,
   patchResource,
   resourceExists,
+  resourceSource,
   resourceUid,
   searchList,
   secretCertificate,
@@ -292,6 +295,11 @@ describe.skipIf(!(await appReady({ cluster: true })))(
       await waitForCondition("certificate", "test", "Issuing");
     });
 
+    // cert-manager writes times in whole seconds. It would write a time with a
+    // fraction back without it, and its webhook refuses a changed Approved or
+    // Denied condition, so the request would never be issued or closed.
+    const wholeSeconds = /T\d\d:\d\d:\d\dZ$/;
+
     it("approves the CertificateRequest, after asking", async () => {
       const row = await openListPage(frame, "cert-manager-certificate-requests");
       const menu = await openRowMenu(frame, row);
@@ -299,6 +307,7 @@ describe.skipIf(!(await appReady({ cluster: true })))(
       await clickMenuItem(frame, menu, "Approve");
       await confirmDialog(frame, "Approve");
       await waitForCondition("certificaterequest", "test", "Approved");
+      expect(conditionTransitionTime("certificaterequest", "test", "Approved")).toMatch(wholeSeconds);
     });
 
     it("denies the other CertificateRequest, after asking", async () => {
@@ -308,6 +317,7 @@ describe.skipIf(!(await appReady({ cluster: true })))(
       await clickMenuItem(frame, menu, "Deny");
       await confirmDialog(frame, "Deny");
       await waitForCondition("certificaterequest", "test-deny", "Denied");
+      expect(conditionTransitionTime("certificaterequest", "test-deny", "Denied")).toMatch(wholeSeconds);
     });
 
     // A second self-signed certificate (CN=renewed.example.com) and its serial
@@ -316,20 +326,38 @@ describe.skipIf(!(await appReady({ cluster: true })))(
       "LS0tLS1CRUdJTiBDRVJUSUZJQ0FURS0tLS0tCk1JSUJURENCODZBREFnRUNBZ0VDTUFvR0NDcUdTTTQ5QkFNQ01CNHhIREFhQmdOVkJBTVRFM0psYm1WM1pXUXUKWlhoaGJYQnNaUzVqYjIwd0hoY05Nall3TVRBeE1EQXdNREF3V2hjTk16WXdNVEF4TURBd01EQXdXakFlTVJ3dwpHZ1lEVlFRREV4TnlaVzVsZDJWa0xtVjRZVzF3YkdVdVkyOXRNRmt3RXdZSEtvWkl6ajBDQVFZSUtvWkl6ajBECkFRY0RRZ0FFVVJZQzNPb0srd0FmNk8zT1Y5TmpmTnlHa3dKcjc4SDNKdHBKT0o0WkRFdU1oYUoyY2M4RGZWK0wKRnc3WUhKSkNNZXZlWDFGMGNVRTBzbjNJMWxYVTE2TWlNQ0F3SGdZRFZSMFJCQmN3RllJVGNtVnVaWGRsWkM1bAplR0Z0Y0d4bExtTnZiVEFLQmdncWhrak9QUVFEQWdOSUFEQkZBaUVBMXBjYk1mSWlJemVDaHlBQTZzZjdlNjVoCnA5cjAwdCtBc2FHU29jeGpodWtDSURVNnZMa2o1VXVnZW11cnMrTzlVeWlJZENjL1JDdkNyWlgvcnUzOGllWkoKLS0tLS1FTkQgQ0VSVElGSUNBVEUtLS0tLQ==";
     const renewedSerialNumber = "02";
 
-    it("keeps the X.509 details current after a renewal, drawer open and reopened", async () => {
+    it("follows a renewal in the details, drawer open and reopened", async () => {
       const row = await openListPage(frame, "cert-manager-certificates");
       const certificate = secretCertificate(frame, "tls.crt");
 
       await openDetails(frame, row, "Serial Number");
       expect(await drawerItemValue(frame, certificate, "Serial Number").textContent()).not.toBe(renewedSerialNumber);
 
-      // A renewal: cert-manager writes the new certificate to the Secret, then
-      // bumps the Certificate's status.revision.
+      // A renewal, the part of cert-manager: it creates the next request, writes the
+      // new certificate to the Secret, then bumps the Certificate's status.revision.
+      createFrom(resourceSource("certificaterequest", "test"), {
+        name: "test-2",
+        annotations: { "cert-manager.io/certificate-revision": "2" },
+        ownerReferences: [
+          {
+            apiVersion: "cert-manager.io/v1",
+            kind: "Certificate",
+            name: "test",
+            uid: resourceUid("certificate", "test"),
+            controller: true,
+          },
+        ],
+      });
       patchResource("secret", "test-tls", { data: { "tls.crt": renewedTlsCrt } });
       patchResource("certificate", "test", { status: { revision: 2 } }, { status: true });
 
       // Drawer open: the panel re-reads on the new revision.
       await waitForDetailsValue(frame, "Serial Number", renewedSerialNumber, certificate);
+
+      // The Issuance section, which watches the requests, links the new one.
+      await detailsItemValue(frame, "Certificate Request")
+        .getByRole("button", { name: "test-2", exact: true })
+        .waitFor({ timeout: 60_000 });
 
       // Drawer reopened: the serial number is current.
       const reopened = await openListPage(frame, "cert-manager-certificates");
@@ -338,7 +366,7 @@ describe.skipIf(!(await appReady({ cluster: true })))(
       expect(await drawerItemValue(frame, certificate, "Serial Number").textContent()).toBe(renewedSerialNumber);
     });
 
-    it("opens the Certificate for a failed Order's Delete (stuck), and deletes a pending one", async () => {
+    it("opens the Certificate for a failed Order's Delete (stuck), and deletes a pending one, which comes back", async () => {
       // Make test-stuck a failed Order of Certificate "stuck": own it by a real
       // CertificateRequest (so the garbage collector keeps it), then set invalid.
       patchResource("order", "test-stuck", {
@@ -370,10 +398,16 @@ describe.skipIf(!(await appReady({ cluster: true })))(
       // A pending Order (the base `test`) is deleted.
       const pendingRow = await openListPage(frame, "cert-manager-orders");
       const pendingMenu = await openRowMenu(frame, pendingRow);
+      const pendingOrder = resourceSource("order", "test");
 
       await clickMenuItem(frame, pendingMenu, "Delete (stuck)");
       await confirmDialog(frame, "Delete");
       await pendingRow.waitFor({ state: "detached", timeout: 60_000 });
+
+      // cert-manager creates the Order again, under the same name, and the open
+      // list shows it.
+      createFrom(pendingOrder, { name: "test" });
+      await pendingRow.waitFor({ timeout: 60_000 });
     });
 
     it("sorts by Validity, filters by the Expired tile, and searches DNS names", async () => {

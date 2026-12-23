@@ -16,6 +16,7 @@
 import { type Common, Renderer } from "@freelensapp/extensions";
 import { useAccessReview } from "../hooks/use-access-review";
 import { forceRenewReview } from "./access-reviews";
+import { conditionTime } from "./status-time";
 
 import type { Certificate } from "../../common/api";
 
@@ -54,7 +55,7 @@ export function CertificateForceRenewMenuItem({ object: cert, toolbar }: Props) 
                   status: "True",
                   reason: "ManuallyTriggered",
                   message: `Certificate "${name}" re-issuance manually triggered.`,
-                  lastTransitionTime: new Date().toISOString(),
+                  lastTransitionTime: conditionTime(),
                   observedGeneration: cert.metadata?.generation ?? 0,
                 },
               ],

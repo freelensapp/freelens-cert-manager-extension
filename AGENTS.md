@@ -416,7 +416,9 @@ gone from the Custom Resources tree.
 - **Write actions**: Force Renew, Approve and Deny `PUT` the `/status`
   subresource through `Renderer.K8sApi.KubeJsonApi.forCluster`, with the
   `Issuing`, `Approved` or `Denied` condition. The delete items call
-  `api.delete`. Each one asks first with `Renderer.Component.ConfirmDialog`.
+  `api.delete`. Each one asks first with `Renderer.Component.ConfirmDialog`. The
+  time of a condition comes from `conditionTime` of
+  `src/renderer/menus/status-time.ts` ("Rules That Fail Silently").
 - **Reads that fail**: a view tells an object that could not be read from one that
   is not there, and gives the reason in its place, never in a notification.
   `readFailureText` of `src/renderer/components/read-failure.ts` makes the text for
@@ -546,6 +548,13 @@ mechanism; this is the list to check a change against.
   `loadAll` and `subscribe` passes `onLoadFailure`, even an empty function:
   without it a refused list resets the store, which the pages of the host and of
   the extension share ("Renderer Components").
+- **The time of a condition is in whole seconds**, from `conditionTime`, and never
+  `new Date().toISOString()`, which has a fraction. The API server stores the
+  fraction; cert-manager writes the time back without it, and its webhook, which
+  refuses any change of an `Approved` or `Denied` condition, then refuses every
+  update of the status. The action succeeds, and the CertificateRequest never gets
+  its certificate or its final state. It shows only with cert-manager running; an
+  integration test checks the format of the time.
 - **An effect creates what its cleanup aborts or releases.** Freelens dev
   renders in `React.StrictMode`, which runs an effect, cleans it up and runs
   it again on the same instance. An `AbortController` kept in a `useRef` is
@@ -1014,11 +1023,22 @@ either process:
   list, and have the styles of `renderer.css` over those of the host's card. The
   Certificates page keeps its list and add button in view under the summary. It
   then clicks Force Renew, Approve and Deny, accepts their confirmation, and
-  checks the condition each one writes to the status of the object. Each view is an `it` that
+  checks the condition each one writes to the status of the object, and that the
+  time of Approved and Denied is in whole seconds. Delete (stuck) opens the
+  Certificate of a failed Order and deletes a pending one, and Delete (cascade)
+  reports the Secret it could not delete. Where cert-manager would go on, the test
+  does its part: it creates the next CertificateRequest of a renewal, which the
+  Issuance section links, and the Order that replaces a deleted one, which the
+  open list shows. Each view is an `it` that
   navigates by itself, so that it does not depend on the state another left.
-  They do not check every field, the Custom Resources tree, the wizard, Edit
-  YAML or the delete items, and they keep an in-place installation of this
+  They do not check every field, the Custom Resources tree, the wizard or Edit
+  YAML, and they keep an in-place installation of this
   checkout that is enabled, and install it otherwise.
+- `issuance-chain.tests.ts` links the objects of a whole issuance by their real
+  uids and opens only the Certificates page, so that the Issuance section has to
+  load the other kinds itself. It checks that the section shows the whole chain,
+  and that it explains a Certificate that is not ready with the reason of its
+  failed Challenge.
 
 The tests are deterministic, so nothing retries them: the config sets no
 `retry`, and the workflow runs the step once, under `timeout 600`. A retry
@@ -1079,19 +1099,25 @@ The workflow sets `TURBO_LOG_ORDER=stream` for `pnpm dev`: in GitHub Actions
 turbo otherwise groups the output of a task until it ends, and the persistent
 `dev` task never ends, so the log would stay empty.
 
-There is one session, with the CRDs of one cert-manager release, because the
-cluster and the app are singletons, and the app reads which versions of a CRD
-are served when it connects to the cluster. Vitest runs the files one at a time
+Two sessions use the cluster, `cert-manager.tests.ts` and
+`issuance-chain.tests.ts`, one after the other, because the cluster and the app
+are singletons. Each sets the cluster up and tears it down by itself, and a run
+has the CRDs of one cert-manager release, because the app reads which versions of
+a CRD are served when it connects to the cluster. Vitest runs the files one at a time
 (`fileParallelism: false`), in no set order, and none depends on another having
-run. The session disconnects the kind cluster, removes the leftovers of an
+run. A session disconnects the kind cluster, removes the leftovers of an
 earlier run (the namespace `integration-tests` and the six CRDs), applies the
 CRDs of the release, `cert-manager.crds.yaml`, server-side, because they are too
 large for the annotation of a client-side apply, waits until they are
 established, applies `integration/fixtures/` (`cluster-objects.yaml`, and
 `objects.yaml` in the namespace `integration-tests`), and only then connects the
 cluster. No controller runs: the views read the API, and the test objects need
-no reconciliation. The session patches the status of the Order and the Challenge
-to `pending`, because the extension offers Delete (stuck) only for a state that
+no reconciliation. So these tests cannot tell whether cert-manager accepts what
+an action writes: after a change of an action, try it in Freelens dev on a kind
+cluster with cert-manager installed, Approve and Deny with its approver off
+(`--controllers=*,-certificaterequests-approver`). The session of
+`cert-manager.tests.ts` patches the status of the Order and the Challenge to
+`pending`, because the extension offers Delete (stuck) only for a state that
 is not final. It then selects `integration-tests` in the namespace filter of the
 Certificates page, which its `KubeObjectListLayout` renders for a namespaced
 resource, unless the filter already shows it: a new cluster shows only
