@@ -67,22 +67,6 @@ request, delete what is stuck, and edit an object as YAML.
 <picture>
   <source
     media="(prefers-color-scheme: dark)"
-    srcset="https://raw.githubusercontent.com/freelensapp/freelens-cert-manager-extension/main/assets/screenshots/certificate-secret-dark.png"
-  >
-  <source
-    media="(prefers-color-scheme: light)"
-    srcset="https://raw.githubusercontent.com/freelensapp/freelens-cert-manager-extension/main/assets/screenshots/certificate-secret.png"
-  >
-  <img
-    alt="The certificates of the Secret in the details of a Certificate: the CA of ca.crt and the certificate of tls.crt, with the time each has left"
-    src="assets/screenshots/certificate-secret.png"
-  >
-</picture>
-
-<!-- biome-ignore format: GitHub drops a srcset that is broken over lines -->
-<picture>
-  <source
-    media="(prefers-color-scheme: dark)"
     srcset="https://raw.githubusercontent.com/freelensapp/freelens-cert-manager-extension/main/assets/screenshots/certificate-stuck-dark.png"
   >
   <source
@@ -92,38 +76,6 @@ request, delete what is stuck, and edit an object as YAML.
   <img
     alt="A Certificate that is not Ready: its Issuance section names the step it is blocked at, quotes what cert-manager reported and links the objects of the issuance"
     src="assets/screenshots/certificate-stuck.png"
-  >
-</picture>
-
-<!-- biome-ignore format: GitHub drops a srcset that is broken over lines -->
-<picture>
-  <source
-    media="(prefers-color-scheme: dark)"
-    srcset="https://raw.githubusercontent.com/freelensapp/freelens-cert-manager-extension/main/assets/screenshots/certificate-menu-dark.png"
-  >
-  <source
-    media="(prefers-color-scheme: light)"
-    srcset="https://raw.githubusercontent.com/freelensapp/freelens-cert-manager-extension/main/assets/screenshots/certificate-menu.png"
-  >
-  <img
-    alt="The menu of a Certificate, with Force Renew and Delete (cascade) next to the items of Freelens"
-    src="assets/screenshots/certificate-menu.png"
-  >
-</picture>
-
-<!-- biome-ignore format: GitHub drops a srcset that is broken over lines -->
-<picture>
-  <source
-    media="(prefers-color-scheme: dark)"
-    srcset="https://raw.githubusercontent.com/freelensapp/freelens-cert-manager-extension/main/assets/screenshots/challenge-details-dark.png"
-  >
-  <source
-    media="(prefers-color-scheme: light)"
-    srcset="https://raw.githubusercontent.com/freelensapp/freelens-cert-manager-extension/main/assets/screenshots/challenge-details.png"
-  >
-  <img
-    alt="A stuck ACME Challenge, with the reason reported by cert-manager and the chain of its issuance"
-    src="assets/screenshots/challenge-details.png"
   >
 </picture>
 
