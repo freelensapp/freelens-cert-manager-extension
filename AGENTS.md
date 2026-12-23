@@ -127,6 +127,7 @@ pnpm clean:all            # Clean everything (dist, dts, node_modules, tgz)
 src/
   main/index.ts                  # Main entry (Main.LensExtension), empty: the extension works in the renderer
   renderer/index.tsx             # Renderer entry (Renderer.LensExtension): every registration
+  renderer/custom-resource-columns.ts # The printer columns hidden in the host's views (customResourceColumns)
   renderer/pages/                # One list page per kind, and NotInstalled for a kind the cluster does not serve
   renderer/details/              # One details panel per kind
   renderer/menus/                # One file per menu item; ResourceEditYamlMenuItem is the Edit YAML of every kind
@@ -140,6 +141,7 @@ src/
 test/freelens-extensions.ts      # Runtime stub of @freelensapp/extensions for Vitest
 test/kube-object-store.ts        # Store of the tests, whose loads fail as those of the host do
 test/request-errors.ts           # What a failed request rejects with, one value per shape
+test/printer-columns.json        # The printer columns of the CRDs of two cert-manager releases, made by a command
 environment-tests/               # Probes for the per-environment programs
 build/                           # Vite plugins: host modules, standard decorators, CSS module declarations
 integration/__tests__/           # Integration tests, run against Freelens dev over CDP, and their shared module
@@ -237,6 +239,38 @@ palette. The host rejects an entry it cannot read (no `kind`, no `crd` or
 `apiBase`, a core-group resource) with an error in the log, and the resource
 stays in the tree (contract C6 of `api.md`).
 
+`customResourceColumns` hides the printer columns (`additionalPrinterColumns`)
+that a details panel of the extension shows already. The host shows every
+printer column of a custom resource but `Age` in its details, next to the
+extension's panels, as a raw value, so what a panel shows would be there twice.
+Hiding also takes the column out of the host's own list of the kind. The
+registrations are in `src/renderer/custom-resource-columns.ts`, built with
+`Renderer.K8sApi.columnsFor`, which takes `kind` and `apiVersions` from the
+model class, and `src/renderer/index.tsx` assigns them to the field. A column
+that no panel shows is not named and stays as the host shows it: `Approved`,
+`Denied`, `Ready` and `Requester` of CertificateRequest, and `Ready` of Issuer
+and ClusterIssuer. A column is hidden in the change that makes the panel show
+its value, and shown again when the panel stops showing it.
+
+The host ignores a name that the CRD does not have, without a word, so one
+registration fits several releases, and a typo leaves the column in place.
+`custom-resource-columns.test.ts` compares the names with the columns of the
+CRDs of cert-manager v1.21.3 and v1.22.0, in `test/printer-columns.json`, so
+that it needs no network: a name must be in at least one of the two
+(`Expiration` of Certificate is only in v1.22.0), and a column that is neither
+hidden nor known to stay fails it too. This makes the file from the CRDs; for
+another release, change the versions, here and in the text above:
+
+```bash
+for version in v1.21.3 v1.22.0; do
+  curl -fsSL "https://github.com/cert-manager/cert-manager/releases/download/$version/cert-manager.crds.yaml" |
+    version="$version" yq -o=json -I=0 'select(.kind == "CustomResourceDefinition") | .spec as $spec |
+      $spec.versions[] | select(.served) |
+      {strenv(version): {$spec.names.kind + " " + $spec.group + "/" + .name: [.additionalPrinterColumns[].name]}}'
+done | yq eval-all -p=json -o=json '. as $item ireduce ({}; . * $item)' >test/printer-columns.json
+pnpm biome:fix test/printer-columns.json
+```
+
 ### Types
 
 The spec and status interfaces next to each model follow the API of
@@ -259,25 +293,29 @@ tests apply the CRDs of cert-manager v1.21.3 by default
    Cert Manager group (`parentId: "cert-manager"`), with its entry in
    `list-pages.test.tsx`.
 4. **The details panel** in `src/renderer/details/`, registered in
-   `kubeObjectDetailItems` with `Renderer.K8sApi.detailsFor`, with only what
-   the host does not show already.
+   `kubeObjectDetailItems` with `Renderer.K8sApi.detailsFor`. It leaves out the
+   metadata, the conditions and the events, which the host shows.
 5. **Menu items** in `src/renderer/menus/`, registered in `kubeObjectMenuItems`
    with `Renderer.K8sApi.menuItemFor`, only for what the resource supports. An
    action that changes the cluster asks first, with
    `Renderer.Component.ConfirmDialog.open`.
 6. **`customResources`**: the model class of every kind that has a page.
-7. **Tests** next to the model; a member of the host that a test reaches goes
+7. **`customResourceColumns`**: the printer columns whose value the panel shows,
+   hidden in `src/renderer/custom-resource-columns.ts`. The columns of the kind
+   go into `test/printer-columns.json`, made with the command above, and those
+   that stay with the host into the test.
+8. **Tests** next to the model; a member of the host that a test reaches goes
    into the stub, as small as the test needs.
-8. **An example** in `examples/cert-manager/`, with its row in `README.md`, and
+9. **An example** in `examples/cert-manager/`, with its row in `README.md`, and
    the kind in the "Supported APIs" table.
-9. **The integration tests**: the kind's entry in `kindViews` of
-   `integration/__tests__/cert-manager.tests.ts`, its CRD in `crdNames` of
-   `extension-helpers.ts`, and a test object named `test` in
-   `integration/fixtures/` ("Workflows").
+10. **The integration tests**: the kind's entry in `kindViews` of
+    `integration/__tests__/cert-manager.tests.ts`, its CRD in `crdNames` of
+    `extension-helpers.ts`, and a test object named `test` in
+    `integration/fixtures/` ("Workflows").
 
 Then check the result in Freelens with the checkout installed from its
 directory ("Checking the Extension in Freelens Dev"): the page lists the test
-object, the details show every field, the menu items work, and the resource is
+object, the details show every field once, the menu items work, and the resource is
 gone from the Custom Resources tree.
 
 ## Renderer Components
@@ -417,6 +455,11 @@ mechanism; this is the list to check a change against.
 - **No method or getter of a model on an object from the host.** The objects
   from the host do not have them: a method throws when it is called, and a getter
   reads `undefined`. Nothing checks it ("CRD KubeObject Pattern").
+- **A printer column is hidden only while a panel shows its value.** The host
+  ignores a name in `customResourceColumns` that the CRD does not have, and a
+  hidden column that no panel shows is nowhere in the details. A test fails on a
+  name that no CRD has, but nothing checks that the panel shows the value, nor
+  that `src/renderer/index.tsx` assigns the field ("CRD KubeObject Pattern").
 - **A component that chooses what to render through `getStore()` is an
   `observer`.** The host registers a CRD's APIs after the cluster frame has
   loaded the CRDs, and `getStore()` reads its observable registry. A component
@@ -901,7 +944,10 @@ either process:
   fixtures in the `.SecretCertificates` section of the host, on rows of their
   own, looked up inside that section, since the Certificate details have rows of
   the same names; after a renewal written to the Secret, they follow the Serial
-  Number of the new certificate, drawer open and reopened. The Certificates page
+  Number of the new certificate, drawer open and reopened. The printer columns
+  that a panel shows are not among the items of the host, in its
+  `.CustomResourceDetails`, for the Certificate, and `Approved`, `Denied` and
+  `Requester` are for the CertificateRequest. The Certificates page
   keeps its list and add button in view under the summary. It then clicks Force
   Renew, Approve and Deny, accepts their confirmation, and checks the condition
   each one writes to the status of the object. Each view is an `it` that

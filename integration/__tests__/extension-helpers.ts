@@ -1146,6 +1146,19 @@ export function drawerItemValue(frame: Frame, scope: Locator, itemName: string):
 }
 
 /**
+ * The names of the items that the host shows for the custom resource in the
+ * open details drawer, apart from those of the extension's panel: the printer
+ * columns of the CRD, and the conditions.
+ */
+export async function hostDetailsItemNames(frame: Frame): Promise<string[]> {
+  const hostDetails = detailsDrawer(frame).locator(".CustomResourceDetails");
+
+  await hostDetails.waitFor({ state: "attached", ...viewTimeout });
+
+  return hostDetails.locator(".DrawerItem > .name").allTextContents();
+}
+
+/**
  * The section of the open details drawer that `Renderer.Component.SecretCertificates`
  * renders, with the certificates of a Secret.
  */

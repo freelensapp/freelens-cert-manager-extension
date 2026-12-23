@@ -207,6 +207,15 @@ function getStatusCode(error: unknown): number | undefined {
   return undefined;
 }
 
+interface ColumnsForOptions {
+  columns: Record<string, unknown>;
+}
+
+/** The registration that `columnsFor` of the host builds for a model with a `crd`. */
+function columnsFor(model: { kind: string; crd: { apiVersions: string[] } }, { columns }: ColumnsForOptions) {
+  return { kind: model.kind, apiVersions: model.crd.apiVersions, columns };
+}
+
 /** Captures the body posted to SelfSubjectAccessReview; tests set its result. */
 export const kubeJsonApiPost = vi.fn();
 
@@ -236,6 +245,7 @@ export const Renderer = {
     LensExtensionKubeObject,
     KubeApi: class KubeApi {},
     KubeObjectStore: class KubeObjectStore {},
+    columnsFor,
     getStatusCode,
     // A test that reads the Ingresses replaces the getter with a store of its own.
     get ingressStore(): unknown {

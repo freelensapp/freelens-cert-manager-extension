@@ -14,6 +14,7 @@ import {
   IconIssuer,
   IconOrder,
 } from "./components/icons";
+import { customResourceColumns } from "./custom-resource-columns";
 import { CertificateDetails } from "./details/certificate-details";
 import { CertificateRequestDetails } from "./details/certificate-request-details";
 import { ChallengeDetails } from "./details/challenge-details";
@@ -41,6 +42,8 @@ import { OrdersPage } from "./pages/orders-page";
 
 export default class CertManagerRenderer extends Renderer.LensExtension {
   customResources = [Certificate, CertificateRequest, Issuer, ClusterIssuer, Order, Challenge];
+
+  customResourceColumns = customResourceColumns;
 
   kubeObjectDetailItems = [
     Renderer.K8sApi.detailsFor(Certificate, {

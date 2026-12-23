@@ -24,6 +24,7 @@ import {
   drawerItemValue,
   expectDetailsApiVersion,
   expectToolbarIconOnly,
+  hostDetailsItemNames,
   installExtension,
   openDetails,
   openKindCluster,
@@ -171,6 +172,26 @@ describe.skipIf(!(await appReady({ cluster: true })))(
         expect(await detailsItemValue(frame, detailsItem).textContent()).toBe(detailsValue);
       },
     );
+
+    // Both in one test: the host shows the columns of the CertificateRequest only
+    // when it has read the CRDs, so their names prove that those of the
+    // Certificate are hidden rather than not known yet.
+    it("hides the printer columns that the panels show, and leaves the others to the host", async () => {
+      const request = await openListPage(frame, "cert-manager-certificate-requests");
+
+      await openDetails(frame, request, "Is CA");
+      expect(await hostDetailsItemNames(frame)).toEqual(expect.arrayContaining(["Approved", "Denied", "Requester"]));
+
+      const certificate = await openListPage(frame, "cert-manager-certificates");
+
+      await openDetails(frame, certificate, "Secret Name");
+
+      const names = await hostDetailsItemNames(frame);
+
+      for (const hidden of ["Ready", "Secret", "Issuer", "Status"]) {
+        expect(names).not.toContain(hidden);
+      }
+    });
 
     it.each(kindViews)("shows the extension's menu items for the $kind test object", async ({ pageId, menuItems }) => {
       const row = await openListPage(frame, pageId);

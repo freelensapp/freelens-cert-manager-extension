@@ -189,6 +189,11 @@ export default class MyCertManagerRenderer extends Renderer.LensExtension {
   customResources = [
     /* CertificateV1, IssuerV1, ... */
   ];
+
+  // Hide the printer columns that the details panels show already
+  customResourceColumns = [
+    /* Renderer.K8sApi.columnsFor(CertificateV1, { columns: { Ready: { hidden: true } } }), ... */
+  ];
 }
 ```
 

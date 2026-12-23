@@ -182,8 +182,9 @@ show on these requests.
 ### Details
 
 Each kind has a details panel in the drawer, next to what Freelens shows for
-any custom resource: the printer columns of its CRD, its conditions and its
-events.
+any custom resource: its conditions, its events, and the printer columns of its
+CRD that the panel does not show, such as Approved, Denied and Requester of a
+CertificateRequest.
 
 - **Certificate**: Secret Name, Common Name, DNS Names, Issuer, Duration, Renew
   Before, a larger validity bar, Not Before, Not After, Renewal Time and the
