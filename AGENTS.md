@@ -876,20 +876,20 @@ either process:
   cert-manager release and a test object of each kind, and clicks through the
   extension's views: for each of the six kinds, the list page shows a row for
   the object, its details show an item of the extension's panel with its value
-  and no message of the error boundary, the row's menu lists the extension's
-  items, and the toolbar of the details shows them as icons alone. The details
-  of the Certificate show the certificate of a Secret of the fixtures in the
-  `.SecretCertificates` section of the host, on rows of their own, looked up
-  inside that section, since the Certificate details have rows of the same
-  names; after a renewal written to the Secret, they follow the Serial Number of
-  the new certificate, drawer open and reopened. The Certificates page keeps its
-  list and add button in view under the summary. It then clicks Force Renew,
-  Approve and Deny, accepts their confirmation, and checks the condition each
-  one writes to the status of the object. Each view is an `it` that navigates by
-  itself, so that it does not depend on the state another left. They do not
-  check every field, the Custom Resources tree, the wizard, Edit YAML or the
-  delete items, and they keep an in-place installation of this checkout that is
-  enabled, and install it otherwise.
+  and no error view of the host's error boundary, the row's menu lists the
+  extension's items, and the toolbar of the details shows them as icons alone.
+  The details of the Certificate show the certificate of a Secret of the
+  fixtures in the `.SecretCertificates` section of the host, on rows of their
+  own, looked up inside that section, since the Certificate details have rows of
+  the same names; after a renewal written to the Secret, they follow the Serial
+  Number of the new certificate, drawer open and reopened. The Certificates page
+  keeps its list and add button in view under the summary. It then clicks Force
+  Renew, Approve and Deny, accepts their confirmation, and checks the condition
+  each one writes to the status of the object. Each view is an `it` that
+  navigates by itself, so that it does not depend on the state another left.
+  They do not check every field, the Custom Resources tree, the wizard, Edit
+  YAML or the delete items, and they keep an in-place installation of this
+  checkout that is enabled, and install it otherwise.
 
 The tests are deterministic, so nothing retries them: the config sets no
 `retry`, and the workflow runs the step once, under `timeout 600`. A retry
@@ -983,7 +983,12 @@ nothing about the extension, and the session no longer collects them.
 The code the sessions share is in `integration/__tests__/extension-helpers.ts`:
 connecting to the app with the error collector, installing the extension,
 connecting and disconnecting the kind cluster, kubectl, and the selectors. Its
-name does not match `*.tests.ts`, so Vitest does not collect it.
+name does not match `*.tests.ts`, so Vitest does not collect it. The Extensions
+page lists the installed extensions as cards, and the helpers take the
+extension's card by its test id and by its heading, which shows the package
+name, or, for an extension with a name of its own in the marketplace, that
+name, with the package name in the heading's `title` attribute; the helpers
+match either. This extension is "cert-manager" there.
 `integration/tsconfig.json` compiles the directory with Node and the DOM,
 because the callbacks of `page.evaluate` run in the page, and with the types
 of `@freelensapp/extensions`, which declare `globalThis.FreelensExtensionApi`
@@ -1138,9 +1143,8 @@ syncs of the dev profile" in Freelens's `DEVELOPMENT.md`).
    `dist/`.
 2. On the Extensions page, enter the checkout's directory and press
    "Install". Freelens then asks whether to load the extension in place;
-   confirm that too. The table lists the extension as enabled, with
-   "development" in the version column and `Loaded from <directory>` in its
-   title.
+   confirm that too. The card of the extension shows it as enabled, with
+   the directory as its source in the collapsed details.
 3. A rebuild, by `pnpm build` or by `pnpm dev` of the extension, reloads it
    once in the root frame and once in each cluster frame.
 

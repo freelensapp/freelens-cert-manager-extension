@@ -474,16 +474,59 @@ async function dismissNotifications(window: Page | Frame) {
 }
 
 /**
+ * The installed extension on the Extensions page, which Freelens shows as a
+ * card.
+ */
+interface InstalledEntry {
+  /** The card of the extension, whether or not it is installed. */
+  entry: Locator;
+  /** Its status reads "Enabled"; "Incompatible" if the host refuses `engines.freelens`. */
+  enabled: Locator;
+  /** It is installed in place from this checkout. */
+  inPlace: Locator;
+  /** Opens the menu of the entry, with its Uninstall item. */
+  openMenu: () => Promise<void>;
+}
+
+/**
+ * Waits until the Extensions page has discovered the extensions, and returns
+ * the entry of the extension.
+ */
+async function installedEntry(window: Page): Promise<InstalledEntry> {
+  const cards = window.getByTestId("installed-extensions");
+  const none = window.getByText("There are no extensions installed.", { exact: true });
+
+  // Once the extensions are discovered, the page shows them, or a notice in
+  // their place when no extension is installed, as in a fresh profile. The
+  // card of the extension matches nothing until it is installed.
+  await cards.or(none).first().waitFor(viewTimeout);
+
+  // The title is the package name, or the name of the marketplace entry with
+  // the package name in its `title` attribute.
+  const title = window.getByTitle(extensionName, { exact: true }).or(window.getByText(extensionName, { exact: true }));
+  const entry = cards.getByTestId("installed-extension-card").filter({ has: title });
+
+  return {
+    entry,
+    enabled: entry.getByTestId("extension-status").getByText("Enabled", { exact: true }),
+    // The source in the collapsed details names the directory, which is in the
+    // DOM while the details are collapsed.
+    inPlace: entry.getByTestId("extension-source").getByText(extensionDir, { exact: true }),
+    openMenu: () => entry.getByTestId("icon-for-extension-card-menu").click(),
+  };
+}
+
+/**
  * Uninstalls the extension from the Extensions page, from wherever it was
  * installed. An extension installed in place is forgotten, its directory
  * stays.
  */
-async function uninstallExtension(window: Page, row: Locator) {
+async function uninstallExtension(window: Page, { entry, openMenu }: InstalledEntry) {
   console.log(`uninstall ${extensionName}`);
-  await row.locator('[id^="menu-actions-for-installed-extensions-for-"]').click();
+  await openMenu();
   await window.locator(".MenuActions .MenuItem").getByText("Uninstall", { exact: true }).click();
   await window.getByTestId("confirmation-dialog").getByTestId("confirm").click();
-  await row.waitFor({ state: "detached", ...viewTimeout });
+  await entry.waitFor({ state: "detached", ...viewTimeout });
 }
 
 /**
@@ -495,26 +538,16 @@ async function uninstallExtension(window: Page, row: Locator) {
 export async function installExtension({ window }: AppSession, { reinstall = false } = {}) {
   await navigate(window, "/extensions");
 
-  const table = window.getByTestId("extensions-table");
-  const row = table.locator("tbody tr", { hasText: extensionName });
-  const enabled = row.locator("td").nth(2).getByText("Enabled", { exact: true });
+  const installed = await installedEntry(window);
 
-  // Once the extensions are discovered, the page shows the table, or a notice
-  // in its place when no extension is installed, as in a fresh profile.
-  await table.or(window.getByText("There are no extensions installed.", { exact: true })).waitFor(viewTimeout);
-
-  if (await row.count()) {
-    // An extension loaded in place reads "development" in the version column,
-    // with the directory in its title.
-    const inPlace = await row.locator(`[title="Loaded from ${extensionDir}"]`).count();
-
-    if (!reinstall && inPlace && (await enabled.count())) {
+  if (await installed.entry.count()) {
+    if (!reinstall && (await installed.inPlace.count()) && (await installed.enabled.count())) {
       console.log(`${extensionName} is installed from ${extensionDir}`);
 
       return;
     }
 
-    await uninstallExtension(window, row);
+    await uninstallExtension(window, installed);
   }
 
   // A notification left by the uninstall or by a rebuild can cover the
@@ -528,9 +561,7 @@ export async function installExtension({ window }: AppSession, { reinstall = fal
   // A directory is loaded in place only after a confirmation.
   await window.getByTestId("confirmation-dialog").getByTestId("confirm").click(viewTimeout);
 
-  // The status column reads "Incompatible" if the host refuses
-  // `engines.freelens`.
-  await enabled.waitFor(viewTimeout);
+  await installed.enabled.waitFor(viewTimeout);
   await dismissNotifications(window);
 }
 
@@ -942,26 +973,25 @@ async function closeDetails(frame: Frame) {
 }
 
 /**
- * The `ErrorPage` that the extension's `ErrorBoundary` renders in place of a
- * view whose component threw, by its class as CSS modules name it in the
- * bundle.
+ * The error view that the host's error boundary renders in place of a page or a
+ * details panel of the extension that threw.
  */
-function errorBoundaryMessage(locator: Locator): Locator {
-  return locator.locator('[class*="_errorPage_"]');
+function errorView(locator: Locator): Locator {
+  return locator.locator(".ErrorBoundary");
 }
 
 /**
- * Throws when the extension's error boundary rendered its message inside the
+ * Throws when the host's error boundary rendered an error view inside the
  * locator.
  */
-async function expectNoErrorPage(locator: Locator, where: string) {
-  const messages = errorBoundaryMessage(locator);
-  const count = await messages.count();
+async function expectNoErrorView(locator: Locator, where: string) {
+  const views = errorView(locator);
+  const count = await views.count();
 
   if (count > 0) {
-    const text = await messages.first().innerText();
+    const text = await views.first().innerText();
 
-    throw new Error(`${where} shows the error boundary of the extension: ${text.replaceAll("\n", " ")}`);
+    throw new Error(`${where} shows the error view of the host: ${text.replaceAll("\n", " ")}`);
   }
 }
 
@@ -977,12 +1007,12 @@ export async function openListPage(frame: Frame, pageId: string, objectName = te
     .locator(".TableRow")
     .filter({ has: frame.locator(".TableCell").getByText(objectName, { exact: true }) });
 
-  // A page that crashed never shows the row, so the message ends the wait too.
+  // A page that crashed never shows the row, so the error view ends the wait too.
   await row
-    .or(errorBoundaryMessage(frame.locator("main")))
+    .or(errorView(frame.locator("main")))
     .first()
     .waitFor(viewTimeout);
-  await expectNoErrorPage(frame.locator("main"), "The list page");
+  await expectNoErrorView(frame.locator("main"), "The list page");
 
   return row;
 }
@@ -1072,20 +1102,20 @@ export function detailsDrawer(frame: Frame): Locator {
 }
 
 /**
- * Waits for an item of the open details drawer, after checking that the
- * extension's error boundary rendered no error page in it.
+ * Waits for an item of the open details drawer, after checking that the host's
+ * error boundary rendered no error view in it.
  */
 export async function waitForDetailsItem(frame: Frame, itemName: string) {
   const details = detailsDrawer(frame);
 
-  // A panel that crashed never shows the item, so the message ends the wait too.
+  // A panel that crashed never shows the item, so the error view ends the wait too.
   await details
     .locator(".DrawerItem .name")
     .getByText(itemName, { exact: true })
-    .or(errorBoundaryMessage(details))
+    .or(errorView(details))
     .first()
     .waitFor(viewTimeout);
-  await expectNoErrorPage(details, "The details drawer");
+  await expectNoErrorView(details, "The details drawer");
 }
 
 /**
