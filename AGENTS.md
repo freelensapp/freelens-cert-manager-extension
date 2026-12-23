@@ -280,6 +280,24 @@ under its `json` name, optional unless the CRD requires it. The integration
 tests apply the CRDs of cert-manager v1.21.3 by default
 (`TEST_CERT_MANAGER_VERSION`).
 
+### Following cert-manager
+
+`.versions.env` has the newest release of cert-manager that the extension is
+checked against, for Renovate alone; nothing reads it. A pull request of
+Renovate that raises it, labelled `upstream`, announces a release. Compare its
+`cert-manager.crds.yaml` with that of the release before, and read its release
+notes: look for a new kind, API version, field, printer column or annotation,
+and for a change in how an issuance goes, which `explain-issuance.ts` and
+`delete-stuck.ts` describe. Then run the integration tests with its CRDs, with
+`TEST_CERT_MANAGER_VERSION=v<version>`: CI runs them with the default release,
+so its green checks say nothing about the new one.
+
+What the release needs goes on the branch of that pull request, or in one of its
+own that is merged first, so that the file never names a release that nobody has
+looked at. The default of `TEST_CERT_MANAGER_VERSION` and the releases of
+`test/printer-columns.json` do not have to follow it: they move when a release
+changes what the extension reads.
+
 ### Adding a kind
 
 1. **The types and the model**, `src/common/api/<kind>-v1.ts`, with the `static
@@ -1287,7 +1305,7 @@ console.
 ## Code Style
 
 - **Biome** formats **TypeScript/TSX, JS, JSON, CSS, SCSS, HTML, SVG, YAML, Markdown**: double quotes, semicolons, trailing commas, 2-space indent, 120 char line width — use `pnpm biome:fix`
-- **Trunk** formats **TOML and shell scripts**, and runs the linters for formats not covered by Biome (yamllint, actionlint, shellcheck) — use `pnpm trunk:fix`
+- **Trunk** formats **TOML, shell scripts and dotenv files** (`.versions.env`), and runs the linters for formats not covered by Biome (yamllint, actionlint, shellcheck) — use `pnpm trunk:fix`
 - Import order (enforced by biome organizeImports): built-in modules → `@freelensapp/**` → packages → relative paths
 - React 19; JSX compiles to `react/jsx-runtime` imports, which the build maps to the host's React
 - **No emoji** in Markdown files (`.md`), comments, or any source code. The state labels, some comments and `docs/`
