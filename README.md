@@ -49,6 +49,9 @@ request, delete what is stuck, and edit an object as YAML.
   >
 </picture>
 
+The Certificates page: the tiles count the certificates by their health and
+filter the list, and each row shows how much of its validity is left.
+
 <!-- biome-ignore format: GitHub drops a srcset that is broken over lines -->
 <picture>
   <source
@@ -65,6 +68,9 @@ request, delete what is stuck, and edit an object as YAML.
   >
 </picture>
 
+The details of a Certificate: the link to its Secret, its validity, the Ingress
+that uses it, the chain of its issuance and the certificates of the Secret.
+
 <!-- biome-ignore format: GitHub drops a srcset that is broken over lines -->
 <picture>
   <source
@@ -80,6 +86,10 @@ request, delete what is stuck, and edit an object as YAML.
     src="assets/screenshots/certificate-stuck.png"
   >
 </picture>
+
+A Certificate that is not Ready: the Issuance section names the step it is
+blocked at, quotes what cert-manager reported and links the objects of the
+issuance.
 
 ## Authors
 
