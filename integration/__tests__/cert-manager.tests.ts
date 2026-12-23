@@ -14,6 +14,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import {
   appReady,
   certManagerVersion,
+  certTileStyle,
   clickCertTile,
   clickMenuItem,
   confirmDialog,
@@ -387,6 +388,14 @@ describe.skipIf(!(await appReady({ cluster: true })))(
       // The Expired tile lists only the expired certificate; Total clears it.
       await clickCertTile(frame, "expired");
       await waitForRowNames(frame, ["test-expired"]);
+
+      // The stylesheet of the extension is loaded and wins over that of the host's card.
+      const active = await certTileStyle(frame, "expired");
+      const inactive = await certTileStyle(frame, "total");
+
+      expect(active.borderColor).not.toBe(inactive.borderColor);
+      expect(active.paddingTop).toBe("6px");
+
       await clickCertTile(frame, "total");
 
       // Search by a DNS name finds only the matching certificate (the box is debounced).

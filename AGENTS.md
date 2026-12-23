@@ -150,8 +150,8 @@ examples/cert-manager/           # Objects that show the views on a cluster with
 docs/                            # The commands of cert-manager, and a guide to the extension API
 ```
 
-Build output goes to `dist/`: `main.js` and `renderer.js`, with source maps.
-A CSS module that the renderer imports adds `renderer.css`; there is none now
+Build output goes to `dist/`: `main.js` and `renderer.js`, with source maps,
+and `renderer.css`, the styles of the CSS modules that the renderer imports
 ("CSS"). `main` and `renderer` in `package.json` point at the two entries.
 
 ## CRD KubeObject Pattern
@@ -412,8 +412,16 @@ gone from the Custom Resources tree.
   not follow the filter, so a row that appeared above the list while the menu is
   open would leave it on top of the filter. It counts `contextItems`, what the list
   shows: `items` keeps the objects of the namespaces selected before.
-- **Styles**: the components of the extension use inline `style` props. None has
-  a CSS module now; one that gets a stylesheet uses a CSS module ("CSS").
+- **The health summary**: each tile is a `Renderer.Component.Card` with an
+  `onClick`, a button on the panel that the host draws its own cards on, so it
+  follows every theme. `Card` takes `onClick`, `className`, `aria-label`,
+  `data-testid` and children, and no `style` or `aria-pressed`: a class shows the
+  active tile with its border. The text of a tile is its name for a screen reader,
+  so it has no `aria-label`.
+- **Styles**: `CertHealthSummary` has a CSS module, and so does a component that
+  gets a stylesheet ("CSS"); the other components use inline `style` props. A value
+  that a component computes, such as the `visibility` of the summary's row, is an
+  inline `style` in either.
 - **Icons** are components in `src/renderer/components/icons.tsx` that return an
   inline 16x16 SVG with its own colors. They are rendered directly, and not
   through the `svg` prop of `Renderer.Component.Icon`, which fills every shape
@@ -449,10 +457,14 @@ mechanism; this is the list to check a change against.
   `Renderer`, which is `undefined` in main, so importing one there throws when
   Freelens evaluates `dist/main.js`. `pnpm build` and `pnpm type:check` pass
   ("CRD KubeObject Pattern").
-- **One CSS asset at most, `dist/renderer.css`.** The build emits none while no
-  component imports a stylesheet. Any other name, or a second asset, leaves the
-  extension unstyled. Nothing checks it; look at `dist/` after a change to the
-  CSS setup ("CSS").
+- **One CSS asset, `dist/renderer.css`.** Any other name, or a second asset,
+  leaves the extension unstyled. Nothing checks it; look at `dist/` after a
+  change to the CSS setup ("CSS").
+- **A rule that restyles a component of the host selects the host's class too.**
+  `.tile` alone has the specificity of the host's `.Card`, so the stylesheet that
+  the page loads last wins. `.tile:global(.Card)` wins in any order. A unit test
+  applies no styles, so only Freelens shows it, and an integration test checks
+  the tiles of the summary ("CSS").
 - **One tsconfig per environment.** Each program has only its runtime's `lib`
   and `types`, and no declaration may load Node into the renderer or the DOM
   into main; otherwise a wrong API type-checks and is `undefined` at runtime.
@@ -615,22 +627,28 @@ class is defined, and the production build leaves the field unobservable.
 The host links the stylesheet named after the renderer entry, `renderer.css`
 next to `renderer.js`. Library mode extracts the CSS of the whole bundle into
 that one file (`build.lib.cssFileName`). A build that emits more than one CSS
-asset, or a differently named one, leaves the extension unstyled. The components
-of the extension style themselves with inline `style` props, and none imports a
-stylesheet, so the build emits no `renderer.css` now, and the host links none
-and logs no error (contract C10 of `api.md`). The setup stays for the next one:
-`sass-embedded`, `cssFileName` and the declarations plugin. A component that
-gets a stylesheet imports its CSS module for the class names only and renders no
-`<style>` tag; the rules reach the page through `renderer.css`. CSS modules use
-`camelCaseOnly` class names.
+asset, or a differently named one, leaves the extension unstyled. A component
+that has a stylesheet imports its CSS module for the class names only and
+renders no `<style>` tag; the rules reach the page through `renderer.css`. CSS
+modules use `camelCaseOnly` class names. The one CSS module now is
+`src/renderer/components/cert-health-summary.module.scss`. Without any, the
+build emits no `renderer.css`, and the host links none and logs no error
+(contract C10 of `api.md`).
+
+The classes of the host's components, such as `.Card`, are public, and a rule of
+the extension may restyle one it renders. Such a rule selects the class of the
+extension and that of the host together, `.tile:global(.Card)`: with its own
+class alone it has the specificity of the host's rule, and the order of the two
+stylesheets in the page decides. It changes the layout and leaves the
+background, the hover and the focus to the host. Vitest applies no stylesheet,
+so a test checks the classes, which it imports from the CSS module.
 
 ### CSS module declarations
 
 `build/vite-plugin-css-module-declarations.mjs` writes `x.module.d.scss.ts`
 next to every `x.module.scss` the renderer build imports, in `vite build` and
-in watch mode. The declaration is committed with its stylesheet. The extension
-has no CSS module now, so the plugin writes nothing. A CSS module may be an
-SCSS module, `x.module.scss`, or a plain one, `x.module.css`, which gets
+in watch mode. The declaration is committed with its stylesheet. A CSS module may
+be an SCSS module, `x.module.scss`, or a plain one, `x.module.css`, which gets
 `x.module.d.css.ts`; an extension may have both. `knip.jsonc`, `clean:dts` and
 the type check cover either kind. The plugin knows Less and Stylus modules
 too, but this repository has no preprocessor for them. It takes the class names
@@ -953,10 +971,11 @@ either process:
   that a panel shows are not among the items of the host, in its
   `.CustomResourceDetails`, for the Certificate, and `Approved`, `Denied` and
   `Requester` are for the CertificateRequest. A click on "Secret Name" of the
-  Certificate opens the details of the Secret. The Certificates page
-  keeps its list and add button in view under the summary. It then clicks Force
-  Renew, Approve and Deny, accepts their confirmation, and checks the condition
-  each one writes to the status of the object. Each view is an `it` that
+  Certificate opens the details of the Secret. The tiles of the summary filter the
+  list, and have the styles of `renderer.css` over those of the host's card. The
+  Certificates page keeps its list and add button in view under the summary. It
+  then clicks Force Renew, Approve and Deny, accepts their confirmation, and
+  checks the condition each one writes to the status of the object. Each view is an `it` that
   navigates by itself, so that it does not depend on the state another left.
   They do not check every field, the Custom Resources tree, the wizard, Edit
   YAML or the delete items, and they keep an in-place installation of this

@@ -1,0 +1,50 @@
+.summary {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 8px 0 4px;
+}
+
+// The panel of a tile is `Card` of the host, whose background, hover and focus
+// stay. A rule that changes the panel selects `.Card` too, so that it wins over
+// the rules of the host whichever stylesheet the page loads last.
+.tile:global(.Card) {
+  align-items: center;
+  gap: 2px;
+  min-width: 72px;
+  padding: 6px 16px;
+}
+
+.active:global(.Card) {
+  border-color: var(--colorInfo);
+}
+
+.value {
+  font-size: 1.4em;
+  font-weight: 700;
+}
+
+.label {
+  font-size: 0.72em;
+  opacity: 0.7;
+  white-space: nowrap;
+}
+
+// The color of the count, by the tile.
+
+.total {
+  color: inherit;
+}
+
+.ready {
+  color: #66bb6a;
+}
+
+.expiring {
+  color: #ffa726;
+}
+
+.notReady,
+.expired {
+  color: #ef5350;
+}

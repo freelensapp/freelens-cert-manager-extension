@@ -52,6 +52,23 @@ function KubeObjectListLayout({ store, renderTableContents }: KubeObjectListLayo
   );
 }
 
+interface CardProps {
+  onClick?: () => void;
+  "aria-label"?: string;
+  className?: string;
+  "data-testid"?: string;
+  children?: React.ReactNode;
+}
+
+/** Takes the props of the host's `Card` and no other, and is a button when it has an `onClick`, as there. */
+function Card({ onClick, "aria-label": ariaLabel, className, "data-testid": testId, children }: CardProps) {
+  const props = { className: `Card ${className ?? ""}`, "aria-label": ariaLabel, "data-testid": testId };
+
+  return onClick
+    ? React.createElement("button", { type: "button", ...props, onClick }, children)
+    : React.createElement("section", props, children);
+}
+
 interface DialogProps {
   isOpen: boolean;
   children?: React.ReactNode;
@@ -221,6 +238,7 @@ export const kubeJsonApiPost = vi.fn();
 
 export const Renderer = {
   Component: {
+    Card,
     // Captures the parameters; a test renders their message.
     ConfirmDialog: { open: vi.fn() },
     Dialog,

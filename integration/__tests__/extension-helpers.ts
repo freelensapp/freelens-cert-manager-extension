@@ -1096,6 +1096,18 @@ export async function clickCertTile(frame: Frame, tile: string) {
 }
 
 /**
+ * The computed border color and top padding of a tile of the Certificates
+ * health summary, which the stylesheet of the extension sets on the host's card.
+ */
+export async function certTileStyle(frame: Frame, tile: string): Promise<{ borderColor: string; paddingTop: string }> {
+  return frame.getByTestId(`cert-health-tile-${tile}`).evaluate((element) => {
+    const { borderTopColor, paddingTop } = getComputedStyle(element);
+
+    return { borderColor: borderTopColor, paddingTop };
+  });
+}
+
+/**
  * Types into the list's search box (an empty string clears it).
  */
 export async function searchList(frame: Frame, text: string) {
