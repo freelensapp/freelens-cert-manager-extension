@@ -20,6 +20,7 @@ import {
   connectApp,
   detailsDrawer,
   detailsItemValue,
+  detailsObjectLink,
   disconnectKindCluster,
   drawerItemValue,
   expectDetailsApiVersion,
@@ -39,6 +40,7 @@ import {
   setUpCluster,
   sortAscendingBy,
   tearDownCluster,
+  testNamespace,
   waitForCondition,
   waitForDetailsItem,
   waitForDetailsValue,
@@ -242,6 +244,19 @@ describe.skipIf(!(await appReady({ cluster: true })))(
       expect(await drawerItemValue(frame, certificate, "Serial Number").textContent()).toBe(fixtureSerialNumber);
       expect(await drawerItemValue(frame, certificate, "Not Before").textContent()).not.toBe("");
       expect(await drawerItemValue(frame, certificate, "Expires").textContent()).toMatch(/^in /);
+    });
+
+    it("opens the Secret from the details of the Certificate, which stays highlighted in the list", async () => {
+      const row = await openListPage(frame, "cert-manager-certificates");
+
+      await openDetails(frame, row, "Secret Name");
+      await detailsItemValue(frame, "Secret Name").getByRole("button", { name: "test-tls", exact: true }).click();
+
+      // "Type" is an item of the host's Secret details, and not of the Certificate's.
+      await waitForDetailsItem(frame, "Type");
+      expect(await detailsItemValue(frame, "Type").textContent()).toBe("Opaque");
+      expect(await detailsObjectLink(frame)).toBe(`/api/v1/namespaces/${testNamespace}/secrets/test-tls`);
+      expect(await row.getAttribute("class")).toMatch(/\bselected\b/);
     });
 
     it("keeps the list and its add button in view under the summary of the Certificates page", async () => {

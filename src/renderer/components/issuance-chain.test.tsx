@@ -8,6 +8,7 @@
  * or find nothing.
  */
 
+import { Renderer } from "@freelensapp/extensions";
 import { act, StrictMode } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -104,6 +105,21 @@ describe("IssuanceChain", () => {
 
     expect(row("Certificate Request")).toContain("web-1");
     expect(row("Order")).toContain(text);
+  });
+
+  it("links the other objects of the chain, and keeps the list row highlighted", async () => {
+    await render();
+
+    const links = Array.from(container.querySelectorAll<HTMLButtonElement>("button"));
+
+    // The Certificate itself, whose details are open, is no link.
+    expect(links.map((link) => link.textContent)).toEqual(["web-1", "web-1-order"]);
+
+    act(() => links[1].click());
+    expect(Renderer.Navigation.showDetails).toHaveBeenLastCalledWith(
+      "/apis/acme.cert-manager.io/v1/namespaces/team-a/orders/web-1-order",
+      false,
+    );
   });
 
   it("shows no row for a kind that was read and has no object", async () => {
@@ -220,6 +236,12 @@ describe("IssuanceChain", () => {
 
       expect(row("Blocked at")).toBe("CertificateRequest");
       expect(row("Reported")).toBe("Waiting on the order");
+
+      act(() => container.querySelector<HTMLButtonElement>("button")?.click());
+      expect(Renderer.Navigation.showDetails).toHaveBeenLastCalledWith(
+        "/apis/cert-manager.io/v1/namespaces/team-a/certificaterequests/web-1",
+        false,
+      );
     });
 
     it("names the issuer that could not be read", async () => {

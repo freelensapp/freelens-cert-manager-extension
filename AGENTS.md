@@ -134,7 +134,7 @@ src/
   renderer/components/           # Icons, ValidityBar, CertHealthSummary, the Certificate wizard, CertificateSecret
                                  # (the Secret's certificates through the host's SecretCertificates),
                                  # CertificateIngresses, IssuanceChain, read-failure (the text of a failed read),
-                                 # YamlEditorDialog with its page-level host, ResourceLink
+                                 # YamlEditorDialog with its page-level host, ResourceLink with its self links
   renderer/hooks/                # useAccessReview, whether the user may do what a menu item or a button does
   renderer/stores/               # yamlEditorStore, the state of the shared Edit YAML dialog
   common/api/                    # Model, spec and status types of each kind, and the raw-data accessors with tests
@@ -395,9 +395,14 @@ gone from the Custom Resources tree.
   - `explainIssuance` takes the text for every kind that could not be read. A cause
     that rests on the absence of such an object is `unknown`, and the explanation
     names the kind and the reason.
-- **Links** between objects are `ResourceLink` buttons, which open the details of
-  a self link with `Renderer.Navigation.showDetails`. The lists of owned objects
-  read the store of the other kind and show what it has loaded.
+- **Links** between objects are `ResourceLink` buttons, in
+  `src/renderer/components/resource-link.tsx` with the builders of the self links:
+  the objects of the issuance chain, the step its explanation names, and "Secret
+  Name" of a Certificate. A link opens the details with
+  `Renderer.Navigation.showDetails(selfLink, false)`, where `false` keeps the
+  object it was opened from highlighted in the list, and the back icon of the
+  drawer leads back to it. A link does not depend on whether the object exists or
+  can be read: the host says in the drawer why it cannot show one.
 - **The height of a page**: the main area of the host has `overflow-y: hidden` and
   the list takes its whole height, so anything above the list pushes its bottom
   and its add button out of reach. The Certificates page lays out its summary and
@@ -947,7 +952,8 @@ either process:
   Number of the new certificate, drawer open and reopened. The printer columns
   that a panel shows are not among the items of the host, in its
   `.CustomResourceDetails`, for the Certificate, and `Approved`, `Denied` and
-  `Requester` are for the CertificateRequest. The Certificates page
+  `Requester` are for the CertificateRequest. A click on "Secret Name" of the
+  Certificate opens the details of the Secret. The Certificates page
   keeps its list and add button in view under the summary. It then clicks Force
   Renew, Approve and Deny, accepts their confirmation, and checks the condition
   each one writes to the status of the object. Each view is an `it` that

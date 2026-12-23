@@ -38,7 +38,6 @@ import {
   type Explanation,
   explainIssuance,
   type IssuanceInput,
-  type IssuanceStep,
   type KnownStep,
   type OrderFacts,
   type RequestFacts,
@@ -51,7 +50,7 @@ import {
   type ChainSources,
 } from "./issuance-chain-walk";
 import { loadFailureText } from "./read-failure";
-import { certReqSelfLink, certSelfLink, challengeSelfLink, orderSelfLink } from "./resource-link";
+import { certReqSelfLink, certSelfLink, challengeSelfLink, orderSelfLink, ResourceLink } from "./resource-link";
 
 type AnyObj = Renderer.K8sApi.KubeObject;
 type Store = Renderer.K8sApi.KubeObjectStore<AnyObj>;
@@ -218,24 +217,7 @@ function ChainLink({ node, current }: { node: ChainNode; current: boolean }) {
   if (current) {
     return <span style={{ fontWeight: 600 }}>{node.name}</span>;
   }
-  return (
-    <button
-      type="button"
-      // `false` keeps the current list row highlighted when navigating.
-      onClick={() => Renderer.Navigation.showDetails(node.selfLink, false)}
-      style={{
-        background: "none",
-        border: "none",
-        padding: 0,
-        cursor: "pointer",
-        color: "var(--colorLink, #3d90ce)",
-        textDecoration: "underline",
-        font: "inherit",
-      }}
-    >
-      {node.name}
-    </button>
-  );
+  return <ResourceLink selfLink={node.selfLink}>{node.name}</ResourceLink>;
 }
 
 const STATE_LABEL: Record<KnownStep["state"], string> = {
@@ -243,26 +225,6 @@ const STATE_LABEL: Record<KnownStep["state"], string> = {
   blocked: "Blocked at",
   waiting: "Waiting at",
 };
-
-function StepLink({ step, link }: { step: IssuanceStep; link: string }) {
-  return (
-    <button
-      type="button"
-      onClick={() => Renderer.Navigation.showDetails(link, false)}
-      style={{
-        background: "none",
-        border: "none",
-        padding: 0,
-        cursor: "pointer",
-        color: "var(--colorLink, #3d90ce)",
-        textDecoration: "underline",
-        font: "inherit",
-      }}
-    >
-      {step}
-    </button>
-  );
-}
 
 /** The "why is it stuck" rows, shown above the chain for a not-Ready Certificate. */
 function IssuanceExplanation({ explanation }: { explanation: Explanation }) {
@@ -272,7 +234,7 @@ function IssuanceExplanation({ explanation }: { explanation: Explanation }) {
         <Renderer.Component.DrawerItem name="Cause">unknown</Renderer.Component.DrawerItem>
       ) : (
         <Renderer.Component.DrawerItem name={STATE_LABEL[explanation.state]}>
-          <StepLink step={explanation.step} link={explanation.link} />
+          <ResourceLink selfLink={explanation.link}>{explanation.step}</ResourceLink>
         </Renderer.Component.DrawerItem>
       )}
 

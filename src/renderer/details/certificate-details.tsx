@@ -9,6 +9,7 @@ import { getCertSpec, getCertStatus } from "../../common/api/accessors";
 import { CertificateIngresses } from "../components/certificate-ingresses";
 import { CertificateSecret } from "../components/certificate-secret";
 import { IssuanceChain } from "../components/issuance-chain";
+import { ResourceLink, secretSelfLink } from "../components/resource-link";
 import { ValidityBarDetail } from "../components/validity-bar";
 
 import type { Certificate } from "../../common/api";
@@ -26,7 +27,13 @@ export function CertificateDetails({ object: cert }: Props) {
   return (
     <>
       <Renderer.Component.DrawerTitle>Certificate Details</Renderer.Component.DrawerTitle>
-      <Renderer.Component.DrawerItem name="Secret Name">{spec.secretName ?? "-"}</Renderer.Component.DrawerItem>
+      <Renderer.Component.DrawerItem name="Secret Name">
+        {spec.secretName ? (
+          <ResourceLink selfLink={secretSelfLink(cert.getNs() ?? "", spec.secretName)}>{spec.secretName}</ResourceLink>
+        ) : (
+          "-"
+        )}
+      </Renderer.Component.DrawerItem>
 
       <Renderer.Component.DrawerItem name="Common Name">{spec.commonName ?? "-"}</Renderer.Component.DrawerItem>
 
