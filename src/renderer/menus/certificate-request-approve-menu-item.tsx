@@ -15,6 +15,7 @@ import { type Common, Renderer } from "@freelensapp/extensions";
 import { isCertReqApproved, isCertReqDenied } from "../../common/api/accessors";
 import { useAccessReview } from "../hooks/use-access-review";
 import { approveSignerReviews } from "./access-reviews";
+import { conditionTime } from "./status-time";
 
 import type { CertificateRequest } from "../../common/api";
 
@@ -59,7 +60,7 @@ export function CertificateRequestApproveMenuItem({ object: cr, toolbar }: Props
                   status: "True",
                   reason: "ApprovedByUser",
                   message: `Certificate request "${name}" approved.`,
-                  lastTransitionTime: new Date().toISOString(),
+                  lastTransitionTime: conditionTime(),
                 },
               ],
             },
