@@ -31,15 +31,55 @@ request, delete what is stuck, and edit an object as YAML.
 
 [Video Demo](https://github.com/user-attachments/assets/d937684c-ab23-4f43-b902-1c1b22939a79)
 
-![The Certificates of a cluster, with their health and the time they have left, dark theme](assets/screenshots/certificates.png)
+## Example screens
 
-![The details of a Certificate, with the X.509 data read from its Secret and the chain of its issuance, dark theme](assets/screenshots/certificate-details.png)
+<!-- biome-ignore format: GitHub drops a srcset that is broken over lines -->
+<picture>
+  <source
+    media="(prefers-color-scheme: dark)"
+    srcset="https://raw.githubusercontent.com/freelensapp/freelens-cert-manager-extension/main/assets/screenshots/certificates-dark.png"
+  >
+  <source
+    media="(prefers-color-scheme: light)"
+    srcset="https://raw.githubusercontent.com/freelensapp/freelens-cert-manager-extension/main/assets/screenshots/certificates.png"
+  >
+  <img
+    alt="The Certificates of a cluster, with their health and the time they have left"
+    src="assets/screenshots/certificates.png"
+  >
+</picture>
 
-![A Certificate that is not Ready: its Issuance section names the step it is blocked at, quotes what cert-manager reported and links the objects of the issuance, dark theme](assets/screenshots/certificate-stuck.png)
+<!-- biome-ignore format: GitHub drops a srcset that is broken over lines -->
+<picture>
+  <source
+    media="(prefers-color-scheme: dark)"
+    srcset="https://raw.githubusercontent.com/freelensapp/freelens-cert-manager-extension/main/assets/screenshots/certificate-details-dark.png"
+  >
+  <source
+    media="(prefers-color-scheme: light)"
+    srcset="https://raw.githubusercontent.com/freelensapp/freelens-cert-manager-extension/main/assets/screenshots/certificate-details.png"
+  >
+  <img
+    alt="The details of a Certificate, with the link to its Secret, its validity, the Ingress that uses it and the chain of its issuance"
+    src="assets/screenshots/certificate-details.png"
+  >
+</picture>
 
-![The menu of a Certificate, with Force Renew and Delete (cascade) next to the items of Freelens, dark theme](assets/screenshots/certificate-menu.png)
-
-![A stuck ACME Challenge, with the reason reported by cert-manager and the chain of its issuance, dark theme](assets/screenshots/challenge-details.png)
+<!-- biome-ignore format: GitHub drops a srcset that is broken over lines -->
+<picture>
+  <source
+    media="(prefers-color-scheme: dark)"
+    srcset="https://raw.githubusercontent.com/freelensapp/freelens-cert-manager-extension/main/assets/screenshots/certificate-stuck-dark.png"
+  >
+  <source
+    media="(prefers-color-scheme: light)"
+    srcset="https://raw.githubusercontent.com/freelensapp/freelens-cert-manager-extension/main/assets/screenshots/certificate-stuck.png"
+  >
+  <img
+    alt="A Certificate that is not Ready: its Issuance section names the step it is blocked at, quotes what cert-manager reported and links the objects of the issuance"
+    src="assets/screenshots/certificate-stuck.png"
+  >
+</picture>
 
 ## Authors
 
@@ -53,7 +93,8 @@ request, delete what is stuck, and edit an object as YAML.
 - Freelens 2.2.0 or a later 2.x (extension API v2). The last release of the
   extension for Freelens 2.1 is 0.8.1.
 - cert-manager 1.x, which serves `cert-manager.io/v1` and
-  `acme.cert-manager.io/v1`. The extension is tested with cert-manager 1.21.
+  `acme.cert-manager.io/v1`. The extension is tested with cert-manager 1.21
+  and 1.22.
 
 ## Supported APIs
 
@@ -194,16 +235,21 @@ CertificateRequest.
   Organization, Issuer, DNS Names, IP Addresses, Serial Number, Not Before, and
   when it expires, with the time left and a mark when it expires soon. It is
   the section of the Secret details of Freelens, which parses the certificates.
-  **Certificate Requests** links the requests it owns, and **Used by
-  Ingresses** names the Ingresses of its namespace that serve its Secret.
-- **CertificateRequest**: Issuer, Duration, Is CA, Usages, when it failed, the
-  message of its Ready condition, and links to its Certificate and its Orders.
+  **Used by Ingresses** names the Ingresses of its namespace that serve its
+  Secret.
+- **CertificateRequest**: Issuer, Duration, Is CA, Usages, when it failed, and
+  the message of its Ready condition.
 - **Issuer** and **ClusterIssuer**: Type and the message of the Ready condition.
 - **Order**: State, Issuer, DNS Names, IP Addresses, Common Name, Duration, ACME
-  URL, Reason, when it failed, Authorizations, and links to its
-  CertificateRequest and its Challenges.
+  URL, Reason, when it failed, and Authorizations.
 - **Challenge**: State, Domain, marked when it is a wildcard, Type, Issuer,
   Presented, Processing, Token, Authorization URL and Reason.
+
+The details of a Certificate, a CertificateRequest, an Order and a Challenge also
+have an **Issuance** section, which links the objects of the same issuance to
+each other and shows the state of each. For a Certificate that is not Ready it
+begins with the step that failed, is blocked or is waiting, with what
+cert-manager reported and what to do next.
 
 ### Write actions
 
@@ -385,8 +431,8 @@ Optional variables:
 
 - [`docs/understanding-cert-manager.md`](docs/understanding-cert-manager.md):
   the `kubectl` and `cmctl` commands for cert-manager.
-- [`docs/extension-development-guide.md`](docs/extension-development-guide.md):
-  the Freelens v2 extension API, as this extension uses it.
+- [Freelens extension documentation](https://github.com/freelensapp/freelens/tree/main/docs/extensions):
+  the extension API of Freelens.
 
 ## License
 
