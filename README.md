@@ -31,6 +31,8 @@ request, delete what is stuck, and edit an object as YAML.
 
 [Video Demo](https://github.com/user-attachments/assets/d937684c-ab23-4f43-b902-1c1b22939a79)
 
+## Example screens
+
 <!-- biome-ignore format: GitHub drops a srcset that is broken over lines -->
 <picture>
   <source
