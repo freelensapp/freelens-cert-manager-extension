@@ -16,7 +16,7 @@ new issuance, approve or deny a CertificateRequest, delete a Certificate with
 its Secret, delete a stuck Order or Challenge, and edit an object as YAML.
 
 - **Language**: TypeScript 7.x
-- **Runtime**: Freelens >= 2.1.0 (extension API v2, `engines.freelens: ^2.1.0`).
+- **Runtime**: Freelens >= 2.2.0 (extension API v2, `engines.freelens: ^2.2.0`).
   The host provides React 19, mobx 7, mobx-react 10 and Monaco at runtime.
 - **Toolchain**: Node.js 24.x, pnpm 12.x, yq 4.x and cosign 3.x (`mise.toml`
   with `mise.lock`; Node also in `.nvmrc`)
