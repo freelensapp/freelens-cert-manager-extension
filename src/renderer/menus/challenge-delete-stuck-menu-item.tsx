@@ -9,20 +9,34 @@
  * a Challenge under an Order still working is recreated by that Order; a
  * Challenge of a failed Order (`invalid`, `expired`, `errored`) restarts
  * nothing, so for one owned through a CertificateRequest the dialog opens its
- * Certificate for Force Renew; any other Challenge is deleted with no promise
- * of a retry. A deleted Challenge can wait in Terminating until its solver
+ * Certificate for Force Renew; for a Challenge whose Order is gone it says that
+ * nothing recreates the Challenge; any other Challenge, one whose Order could
+ * not be read included, is deleted with no promise of a retry. A deleted Challenge can wait in Terminating until its solver
  * resources are cleaned up.
  */
 
 import { type Common, Renderer } from "@freelensapp/extensions";
 import { Challenge, Order } from "../../common/api";
 import { getChallengeStatus } from "../../common/api/accessors";
+import { readFailureText } from "../components/read-failure";
 import { useAccessReview } from "../hooks/use-access-review";
 import { challengeDeleteReview } from "./access-reviews";
-import { orderNameOfChallenge, planChallengeStuckDelete } from "./delete-stuck";
+import { orderNameOfChallenge, type ParentOrder, planChallengeStuckDelete } from "./delete-stuck";
 import { openStuckDeleteDialog } from "./stuck-delete-dialog";
 
 import type { ChallengeStore, OrderStore } from "../../common/api";
+
+/** Reads the Order by name: its store can be empty or stale. */
+async function readParentOrder(name: string, namespace: string): Promise<ParentOrder> {
+  try {
+    // getStore() throws for a kind the cluster does not serve.
+    const order = await (Order.getStore() as OrderStore).api.get({ name, namespace });
+
+    return order ? { order } : { name, failure: readFailureText(undefined) };
+  } catch (error) {
+    return Renderer.K8sApi.getStatusCode(error) === 404 ? { gone: name } : { name, failure: readFailureText(error) };
+  }
+}
 
 type Props = Common.Types.KubeObjectMenuItemProps<Challenge>;
 
@@ -38,20 +52,9 @@ export function ChallengeDeleteStuckMenuItem({ object: challenge, toolbar }: Pro
     const ns = challenge.getNs();
     const name = challenge.getName();
 
-    // Read the parent Order to decide the dialog: its store can be empty or
-    // stale, and getStore() throws for a kind the cluster does not serve, so a
-    // failed read leaves the Order unknown (a plan with no promise of a retry).
-    let order: Order | null = null;
     const orderName = orderNameOfChallenge(challenge);
-    if (orderName && ns) {
-      try {
-        order = await (Order.getStore() as OrderStore).api.get({ name: orderName, namespace: ns });
-      } catch {
-        order = null;
-      }
-    }
-
-    const plan = planChallengeStuckDelete(challenge, order);
+    const parent = orderName && ns ? await readParentOrder(orderName, ns) : null;
+    const plan = planChallengeStuckDelete(challenge, parent);
 
     openStuckDeleteDialog(plan, async () => {
       try {
