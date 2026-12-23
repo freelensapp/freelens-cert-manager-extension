@@ -9,7 +9,9 @@ import {
   type Condition,
   explainIssuance,
   type IssuanceInput,
+  type KnownStep,
   nextAttemptAt,
+  type OrderFacts,
   type RequestFacts,
 } from "./explain-issuance";
 
@@ -27,8 +29,11 @@ function request(conditions: Condition[], extra: Partial<RequestFacts> = {}): Re
   return { conditions, selfLink: "/request", ...extra };
 }
 
-function explain(input: IssuanceInput) {
-  return explainIssuance(input, NOW);
+/** The explanation of a chain whose cause is known. */
+function explain(input: IssuanceInput): KnownStep | null {
+  const result = explainIssuance(input, NOW);
+  if (result?.state === "unknown") throw new Error("The cause is unknown");
+  return result;
 }
 
 const approved = cond("Approved", "True");
@@ -199,15 +204,146 @@ describe("explainIssuance", () => {
     expect(result).toMatchObject({ step: "Order", state: "waiting" });
     expect(result?.pointToEvents).toBe(true);
   });
+});
 
-  it("states no cause when a needed Order could not be read", () => {
-    const result = explain({
-      certificate: cert([cond("Ready", "False")]),
-      request: request([approved, cond("Ready", "False", { reason: "Pending" })]),
-      unreadable: { order: true },
+describe("explainIssuance with kinds that could not be read", () => {
+  const refused = "cannot read (no permission)";
+  const failed = "cannot read: etcd timed out";
+  const notReady = cert([cond("Ready", "False")]);
+  const pendingRequest = request([approved, cond("Ready", "False", { reason: "Pending", message: "waiting" })]);
+  const failedRequest = request([approved, cond("Ready", "False", { reason: "Failed", message: "signing error" })]);
+
+  function orderIn(state: string, extra: Partial<OrderFacts> = {}): OrderFacts {
+    return { state, selfLink: "/order", challenges: [], ...extra };
+  }
+
+  it("does not take the request for missing", () => {
+    for (const issuing of ["True", "False"]) {
+      const result = explainIssuance(
+        {
+          certificate: cert([cond("Ready", "False"), cond("Issuing", issuing, { message: "backing off" })], {
+            lastFailureTime: "2026-05-31T23:00:00Z",
+          }),
+          unreadable: { CertificateRequest: refused },
+        },
+        NOW,
+      );
+      expect(result).toEqual({
+        state: "unknown",
+        unread: [{ step: "CertificateRequest", reason: refused }],
+        lastFailureTime: "2026-05-31T23:00:00Z",
+      });
+    }
+  });
+
+  it("names only the request, on which the rest of the chain depends", () => {
+    const unreadable = { CertificateRequest: refused, Order: refused, Challenge: refused, Issuer: refused };
+    expect(explainIssuance({ certificate: notReady, unreadable }, NOW)?.unread).toEqual([
+      { step: "CertificateRequest", reason: refused },
+    ]);
+  });
+
+  it("does not take the Order for missing, and quotes the request with no cause stated", () => {
+    for (const req of [pendingRequest, failedRequest]) {
+      expect(explainIssuance({ certificate: notReady, request: req, unreadable: { Order: failed } }, NOW)).toEqual({
+        state: "unknown",
+        unread: [{ step: "Order", reason: failed }],
+        reportedBy: "CertificateRequest",
+        reported: req === pendingRequest ? "waiting" : "signing error",
+      });
+    }
+  });
+
+  it("misses no Order of an issuer that is not ACME", () => {
+    const input = { certificate: notReady, withoutOrder: true, unreadable: { Order: refused } };
+    expect(explain({ ...input, request: failedRequest })).toMatchObject({ state: "failed", reported: "signing error" });
+    expect(explain({ ...input, request: pendingRequest })).toMatchObject({ state: "blocked", reported: "waiting" });
+  });
+
+  it("does not take the Challenge for missing, whether the Order failed or not", () => {
+    for (const state of ["invalid", "pending"]) {
+      const result = explainIssuance(
+        {
+          certificate: notReady,
+          request: pendingRequest,
+          order: orderIn(state, { reason: "see its challenges" }),
+          unreadable: { Challenge: refused },
+        },
+        NOW,
+      );
+      expect(result).toEqual({
+        state: "unknown",
+        unread: [{ step: "Challenge", reason: refused }],
+        reportedBy: "Order",
+        reported: "see its challenges",
+      });
+    }
+  });
+
+  it("does not take the issuer for Ready", () => {
+    const base = { certificate: notReady, request: pendingRequest, unreadable: { Issuer: refused } };
+    const unread = [{ step: "Issuer", reason: refused }];
+    const challenges = [{ state: "pending", selfLink: "/challenge" }];
+
+    expect(explainIssuance(base, NOW)).toMatchObject({ state: "unknown", unread, reported: "waiting" });
+    expect(explainIssuance({ ...base, order: orderIn("pending") }, NOW)).toEqual({ state: "unknown", unread });
+    expect(explainIssuance({ ...base, order: orderIn("pending", { challenges }) }, NOW)).toEqual({
+      state: "unknown",
+      unread,
     });
-    expect(result).toMatchObject({ state: "waiting", pointToEvents: true });
-    expect(result?.reported).toBeUndefined();
+  });
+
+  it("names both the issuer and the Order", () => {
+    const unreadable = { Issuer: failed, Order: refused };
+    expect(explainIssuance({ certificate: notReady, request: pendingRequest, unreadable }, NOW)?.unread).toEqual([
+      { step: "Issuer", reason: failed },
+      { step: "Order", reason: refused },
+    ]);
+  });
+
+  it("keeps what an Order or a Challenge reports, and names the unread issuer next to it", () => {
+    const base = { certificate: notReady, request: pendingRequest, unreadable: { Issuer: refused } };
+    const unread = [{ step: "Issuer", reason: refused }];
+    const challenge = (state: string) => [{ state, reason: "DNS problem", selfLink: "/challenge" }];
+
+    expect(explain({ ...base, order: orderIn("invalid", { challenges: challenge("invalid") }) })).toMatchObject({
+      step: "Challenge",
+      state: "failed",
+      reported: "DNS problem",
+      unread,
+    });
+    expect(explain({ ...base, order: orderIn("pending", { challenges: challenge("invalid") }) })).toMatchObject({
+      step: "Challenge",
+      state: "failed",
+      unread,
+    });
+    expect(explain({ ...base, order: orderIn("pending", { challenges: challenge("pending") }) })).toMatchObject({
+      step: "Challenge",
+      state: "blocked",
+      unread,
+    });
+    expect(explain({ ...base, order: orderIn("errored", { reason: "rejected" }) })).toMatchObject({
+      step: "Order",
+      state: "failed",
+      reported: "rejected",
+      unread,
+    });
+  });
+
+  it("gives the usual result when the object is there, whatever could not be read", () => {
+    const everything = { CertificateRequest: refused, Order: refused, Challenge: refused, Issuer: refused };
+    const input: IssuanceInput = {
+      certificate: notReady,
+      request: pendingRequest,
+      issuer: { ready: true, selfLink: "/issuer" },
+      order: orderIn("invalid", { challenges: [{ state: "invalid", reason: "NXDOMAIN", selfLink: "/challenge" }] }),
+    };
+    expect(explain({ ...input, unreadable: everything })).toEqual(explain(input));
+
+    const denied = request([cond("Denied", "True", { message: "denied by policy" })]);
+    expect(explain({ certificate: notReady, request: denied, unreadable: everything })).toEqual(
+      explain({ certificate: notReady, request: denied }),
+    );
   });
 });
 

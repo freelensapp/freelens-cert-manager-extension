@@ -23,6 +23,8 @@ import {
   getCertSpec,
   getCertStatus,
   getChallengeStatus,
+  getClusterIssuerType,
+  getIssuerType,
   getOrderStatus,
   isCertReady,
   isCertReqApproved,
@@ -37,6 +39,7 @@ import {
   explainIssuance,
   type IssuanceInput,
   type IssuanceStep,
+  type KnownStep,
   type OrderFacts,
   type RequestFacts,
 } from "./explain-issuance";
@@ -156,8 +159,8 @@ function issuerSelfLink(kind: string, ns: string, name: string): string {
 /**
  * Builds the raw facts of the chain for explainIssuance: the Certificate, the
  * request at revision+1 and, under it, the Order with its Challenges, matched
- * by uid. The issuer, when its group is cert-manager.io's and its store is
- * readable, comes from issuerFacts.
+ * by uid. What concerns the issuer, and what could not be read, comes from the
+ * component.
  */
 function issuanceInput(
   cert: AnyObj,
@@ -165,8 +168,7 @@ function issuanceInput(
   requests: AnyObj[],
   orders: AnyObj[],
   challenges: AnyObj[],
-  issuer: IssuanceInput["issuer"],
-  unreadable: IssuanceInput["unreadable"],
+  rest: Pick<IssuanceInput, "issuer" | "withoutOrder" | "unreadable">,
 ): IssuanceInput {
   const certStatus = getCertStatus(cert);
   const certificate: CertFacts = {
@@ -209,7 +211,7 @@ function issuanceInput(
     }
   }
 
-  return { certificate, request, order, issuer, unreadable };
+  return { certificate, request, order, ...rest };
 }
 
 function ChainLink({ node, current }: { node: ChainNode; current: boolean }) {
@@ -236,7 +238,7 @@ function ChainLink({ node, current }: { node: ChainNode; current: boolean }) {
   );
 }
 
-const STATE_LABEL: Record<Explanation["state"], string> = {
+const STATE_LABEL: Record<KnownStep["state"], string> = {
   failed: "Failed at",
   blocked: "Blocked at",
   waiting: "Waiting at",
@@ -266,15 +268,35 @@ function StepLink({ step, link }: { step: IssuanceStep; link: string }) {
 function IssuanceExplanation({ explanation }: { explanation: Explanation }) {
   return (
     <>
-      <Renderer.Component.DrawerItem name={STATE_LABEL[explanation.state]}>
-        <StepLink step={explanation.step} link={explanation.link} />
-      </Renderer.Component.DrawerItem>
+      {explanation.state === "unknown" ? (
+        <Renderer.Component.DrawerItem name="Cause">unknown</Renderer.Component.DrawerItem>
+      ) : (
+        <Renderer.Component.DrawerItem name={STATE_LABEL[explanation.state]}>
+          <StepLink step={explanation.step} link={explanation.link} />
+        </Renderer.Component.DrawerItem>
+      )}
 
-      <Renderer.Component.DrawerItem name="Reported">
-        {explanation.reported ?? (explanation.pointToEvents ? "none reported — see its Events" : "none reported")}
-      </Renderer.Component.DrawerItem>
+      {explanation.unread?.map(({ step, reason }) => (
+        <Renderer.Component.DrawerItem key={step} name="Not read">
+          {`${step}: ${reason}`}
+        </Renderer.Component.DrawerItem>
+      ))}
 
-      <Renderer.Component.DrawerItem name="Next step">{explanation.nextStep}</Renderer.Component.DrawerItem>
+      {explanation.state === "unknown" ? (
+        explanation.reported && (
+          <Renderer.Component.DrawerItem name="Reported">
+            {`${explanation.reported} (by the ${explanation.reportedBy})`}
+          </Renderer.Component.DrawerItem>
+        )
+      ) : (
+        <>
+          <Renderer.Component.DrawerItem name="Reported">
+            {explanation.reported ?? (explanation.pointToEvents ? "none reported — see its Events" : "none reported")}
+          </Renderer.Component.DrawerItem>
+
+          <Renderer.Component.DrawerItem name="Next step">{explanation.nextStep}</Renderer.Component.DrawerItem>
+        </>
+      )}
 
       {explanation.lastFailureTime && (
         <Renderer.Component.DrawerItem name="Last failure">
@@ -282,7 +304,7 @@ function IssuanceExplanation({ explanation }: { explanation: Explanation }) {
         </Renderer.Component.DrawerItem>
       )}
 
-      {explanation.nextAttempt && (
+      {explanation.state !== "unknown" && explanation.nextAttempt && (
         <Renderer.Component.DrawerItem name="Next attempt">
           <Renderer.Component.LocaleDate date={explanation.nextAttempt} /> (cert-manager default)
         </Renderer.Component.DrawerItem>
@@ -378,15 +400,19 @@ export const IssuanceChain = observer(function IssuanceChain({ object, kind }: {
   let explanation: Explanation | null = null;
   if (kind === "Certificate" && !isCertReady(object)) {
     let issuer: IssuanceInput["issuer"];
+    // A third-party issuer group never makes an Order.
+    let withoutOrder = Boolean(issuerRef && !getIssuerStore);
     if (issuerStore && issuerRef) {
-      const candidates = issuerRef.kind === "ClusterIssuer" ? issuerStore.items : issuerStore.getAllByNs(ns);
+      const isClusterIssuer = issuerRef.kind === "ClusterIssuer";
+      const candidates = isClusterIssuer ? issuerStore.items : issuerStore.getAllByNs(ns);
       const found = candidates.find((o) => o.getName() === issuerRef.name);
       if (found) {
         issuer = {
-          ready: issuerRef.kind === "ClusterIssuer" ? isClusterIssuerReady(found) : isIssuerReady(found),
+          ready: isClusterIssuer ? isClusterIssuerReady(found) : isIssuerReady(found),
           readyMessage: readyMessage(found),
           selfLink: issuerSelfLink(issuerRef.kind, ns, issuerRef.name),
         };
+        withoutOrder = (isClusterIssuer ? getClusterIssuerType(found) : getIssuerType(found)) !== "ACME";
       }
     }
 
@@ -397,10 +423,15 @@ export const IssuanceChain = observer(function IssuanceChain({ object, kind }: {
         stores.CertificateRequest?.getAllByNs(ns) ?? [],
         stores.Order?.getAllByNs(ns) ?? [],
         stores.Challenge?.getAllByNs(ns) ?? [],
-        issuer,
         {
-          order: sources.Order.served && !sources.Order.readable,
-          challenge: sources.Challenge.served && !sources.Challenge.readable,
+          issuer,
+          withoutOrder,
+          unreadable: {
+            CertificateRequest: sources.CertificateRequest.failure,
+            Order: sources.Order.failure,
+            Challenge: sources.Challenge.failure,
+            Issuer: issuerStore && loadFailureText(issuerStore),
+          },
         },
       ),
       Date.now(),

@@ -168,4 +168,82 @@ describe("IssuanceChain", () => {
 
     expect(row("Order")).toContain("web-1-order");
   });
+
+  describe("of a Certificate that is not Ready", () => {
+    const issuerRef = { name: "ca", kind: "Issuer" };
+    const stuck = object("web", undefined, {
+      spec: { issuerRef },
+      status: { conditions: [{ type: "Ready", status: "False" }] },
+    });
+    const pending = object("web-1", "web", {
+      status: {
+        conditions: [
+          { type: "Approved", status: "True" },
+          { type: "Ready", status: "False", reason: "Pending", message: "Waiting on the order" },
+        ],
+      },
+    });
+    const issuer = (spec: object) => object("ca", undefined, { spec, ...ready });
+
+    beforeEach(() => {
+      stores.Certificate.list.mockResolvedValue([stuck]);
+      stores.CertificateRequest.list.mockResolvedValue([pending]);
+      stores.Order.list.mockResolvedValue([]);
+      stores.Issuer.list.mockResolvedValue([issuer({ acme: {} })]);
+    });
+
+    it("names the CertificateRequest that could not be read instead of a cause", async () => {
+      stores.CertificateRequest.list.mockRejectedValue(forbidden());
+
+      await render(stuck);
+
+      expect(row("Cause")).toBe("unknown");
+      expect(row("Not read")).toBe("CertificateRequest: cannot read (no permission)");
+      expect(row("Next step")).toBeNull();
+    });
+
+    it("names the Order that could not be read, with what the request reports", async () => {
+      stores.Order.list.mockRejectedValue(failedWith(500, "etcd timed out"));
+
+      await render(stuck);
+
+      expect(row("Cause")).toBe("unknown");
+      expect(row("Not read")).toBe("Order: cannot read: etcd timed out");
+      expect(row("Reported")).toBe("Waiting on the order (by the CertificateRequest)");
+    });
+
+    it("misses no Order for an issuer that is not ACME", async () => {
+      stores.Order.list.mockRejectedValue(forbidden());
+      stores.Issuer.list.mockResolvedValue([issuer({ ca: { secretName: "ca" } })]);
+
+      await render(stuck);
+
+      expect(row("Blocked at")).toBe("CertificateRequest");
+      expect(row("Reported")).toBe("Waiting on the order");
+    });
+
+    it("names the issuer that could not be read", async () => {
+      stores.Issuer.list.mockRejectedValue(noAnswer());
+
+      await render(stuck);
+
+      expect(row("Cause")).toBe("unknown");
+      expect(row("Not read")).toBe("Issuer: cannot read: Failed to fetch");
+    });
+
+    it("uses an issuer that is in the store although another namespace could not be read", async () => {
+      await render(stuck);
+
+      stores.Issuer.list.mockImplementation((ns) =>
+        ns === "team-a" ? Promise.resolve([issuer({ acme: {} })]) : Promise.reject(forbidden()),
+      );
+      await act(async () => {
+        await stores.Issuer.loadAll({ namespaces: ["team-a", "team-b"], onLoadFailure: () => {} });
+      });
+
+      expect(stores.Issuer.loadErrors).toHaveLength(1);
+      expect(row("Not read")).toBeNull();
+      expect(row("Blocked at")).toBe("CertificateRequest");
+    });
+  });
 });
