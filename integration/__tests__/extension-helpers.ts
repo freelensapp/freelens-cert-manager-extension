@@ -1096,6 +1096,18 @@ export async function clickCertTile(frame: Frame, tile: string) {
 }
 
 /**
+ * The computed border color and top padding of a tile of the Certificates
+ * health summary, which the stylesheet of the extension sets on the host's card.
+ */
+export async function certTileStyle(frame: Frame, tile: string): Promise<{ borderColor: string; paddingTop: string }> {
+  return frame.getByTestId(`cert-health-tile-${tile}`).evaluate((element) => {
+    const { borderTopColor, paddingTop } = getComputedStyle(element);
+
+    return { borderColor: borderTopColor, paddingTop };
+  });
+}
+
+/**
  * Types into the list's search box (an empty string clears it).
  */
 export async function searchList(frame: Frame, text: string) {
@@ -1143,6 +1155,19 @@ export function drawerItemValue(frame: Frame, scope: Locator, itemName: string):
     .locator(".DrawerItem")
     .filter({ has: frame.locator(".name").getByText(itemName, { exact: true }) })
     .locator(".value");
+}
+
+/**
+ * The names of the items that the host shows for the custom resource in the
+ * open details drawer, apart from those of the extension's panel: the printer
+ * columns of the CRD, and the conditions.
+ */
+export async function hostDetailsItemNames(frame: Frame): Promise<string[]> {
+  const hostDetails = detailsDrawer(frame).locator(".CustomResourceDetails");
+
+  await hostDetails.waitFor({ state: "attached", ...viewTimeout });
+
+  return hostDetails.locator(".DrawerItem > .name").allTextContents();
 }
 
 /**

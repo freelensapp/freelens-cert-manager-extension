@@ -1,0 +1,18 @@
+{
+  "v1.21.3": {
+    "Challenge acme.cert-manager.io/v1": ["State", "Domain", "Reason", "Age"],
+    "Order acme.cert-manager.io/v1": ["State", "Issuer", "Reason", "Age"],
+    "CertificateRequest cert-manager.io/v1": ["Approved", "Denied", "Ready", "Issuer", "Requester", "Status", "Age"],
+    "Certificate cert-manager.io/v1": ["Ready", "Secret", "Issuer", "Status", "Age"],
+    "ClusterIssuer cert-manager.io/v1": ["Ready", "Status", "Age"],
+    "Issuer cert-manager.io/v1": ["Ready", "Status", "Age"]
+  },
+  "v1.22.0": {
+    "Challenge acme.cert-manager.io/v1": ["State", "Domain", "Reason", "Age"],
+    "Order acme.cert-manager.io/v1": ["State", "Issuer", "Reason", "Age"],
+    "CertificateRequest cert-manager.io/v1": ["Approved", "Denied", "Ready", "Issuer", "Requester", "Status", "Age"],
+    "Certificate cert-manager.io/v1": ["Ready", "Secret", "Issuer", "Status", "Expiration", "Age"],
+    "ClusterIssuer cert-manager.io/v1": ["Ready", "Status", "Age"],
+    "Issuer cert-manager.io/v1": ["Ready", "Status", "Age"]
+  }
+}

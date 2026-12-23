@@ -7,12 +7,15 @@
  * Shows total / ready / not-ready / expiring-soon / expired counts, and each
  * tile is a filter: clicking one lists what it counts, clicking it again (or
  * Total) clears the filter. The counts read `store.contextItems` and do not
- * change while a tile filters the list below.
+ * change while a tile filters the list below. A tile is a `Card` of the host, a
+ * button on the panel the host draws its own cards on.
  */
 
+import { Renderer } from "@freelensapp/extensions";
 import { observer } from "mobx-react";
 import { getCertStatus, isCertReady } from "../../common/api/accessors";
 import { type CertTile, EXPIRING_SOON_DAYS, expiryDays } from "../pages/list-filters";
+import styles from "./cert-health-summary.module.scss";
 
 import type { Certificate, CertificateStore } from "../../common/api";
 
@@ -45,36 +48,20 @@ interface TileProps {
   tile: CertTile;
   value: number;
   label: string;
-  color: string;
-  pressed: boolean;
+  active: boolean;
   onClick: () => void;
 }
 
-function Tile({ tile, value, label, color, pressed, onClick }: TileProps) {
+function Tile({ tile, value, label, active, onClick }: TileProps) {
   return (
-    <button
-      type="button"
+    <Renderer.Component.Card
       data-testid={`cert-health-tile-${tile}`}
-      aria-pressed={pressed}
+      className={active ? `${styles.tile} ${styles.active}` : styles.tile}
       onClick={onClick}
-      style={{
-        display: "flex",
-        flexDirection: "column",
-        alignItems: "center",
-        padding: "6px 16px",
-        borderRadius: "6px",
-        background: "rgba(128,128,128,0.08)",
-        border: pressed ? "1px solid var(--colorInfo, #3d90ce)" : "1px solid transparent",
-        minWidth: "72px",
-        gap: "2px",
-        cursor: "pointer",
-        font: "inherit",
-        color: "inherit",
-      }}
     >
-      <span style={{ fontSize: "1.4em", fontWeight: 700, color }}>{value}</span>
-      <span style={{ fontSize: "0.72em", opacity: 0.7, whiteSpace: "nowrap" }}>{label}</span>
-    </button>
+      <span className={`${styles.value} ${styles[tile]}`}>{value}</span>
+      <span className={styles.label}>{label}</span>
+    </Renderer.Component.Card>
   );
 }
 
@@ -94,27 +81,18 @@ export function CertHealthSummary({ store, active = "total", onSelect }: Props) 
     onSelect?.(tile === active || tile === "total" ? "total" : tile);
   }
 
-  const tiles: Array<{ tile: CertTile; value: number; label: string; color: string; always: boolean }> = [
-    {
-      tile: "total",
-      value: counts.total,
-      label: "Total",
-      color: "var(--colorTextPrimary, currentColor)",
-      always: true,
-    },
-    { tile: "ready", value: counts.ready, label: "Ready", color: "#66bb6a", always: true },
-    { tile: "notReady", value: counts.notReady, label: "Not Ready", color: "#ef5350", always: false },
-    { tile: "expiring", value: counts.expiringSoon, label: "Expiring", color: "#ffa726", always: false },
-    { tile: "expired", value: counts.expired, label: "Expired", color: "#ef5350", always: false },
+  const tiles: Array<{ tile: CertTile; value: number; label: string; always: boolean }> = [
+    { tile: "total", value: counts.total, label: "Total", always: true },
+    { tile: "ready", value: counts.ready, label: "Ready", always: true },
+    { tile: "notReady", value: counts.notReady, label: "Not Ready", always: false },
+    { tile: "expiring", value: counts.expiringSoon, label: "Expiring", always: false },
+    { tile: "expired", value: counts.expired, label: "Expired", always: false },
   ];
 
   return (
     <div
+      className={styles.summary}
       style={{
-        display: "flex",
-        gap: "8px",
-        padding: "8px 0 4px",
-        flexWrap: "wrap",
         // With nothing to count the row keeps its place, hidden: the namespace filter's menu is a portal that does not
         // follow the filter, so a row appearing under an open menu would leave the menu on top of the filter. A tile
         // that is the active filter keeps the row visible so the filter can be cleared, even in an empty namespace.
@@ -123,14 +101,13 @@ export function CertHealthSummary({ store, active = "total", onSelect }: Props) 
     >
       {tiles
         .filter(({ tile, value, always }) => always || value > 0 || active === tile)
-        .map(({ tile, value, label, color }) => (
+        .map(({ tile, value, label }) => (
           <Tile
             key={tile}
             tile={tile}
             value={value}
             label={label}
-            color={color}
-            pressed={active === tile}
+            active={active === tile}
             onClick={() => select(tile)}
           />
         ))}

@@ -127,19 +127,21 @@ pnpm clean:all            # Clean everything (dist, dts, node_modules, tgz)
 src/
   main/index.ts                  # Main entry (Main.LensExtension), empty: the extension works in the renderer
   renderer/index.tsx             # Renderer entry (Renderer.LensExtension): every registration
+  renderer/custom-resource-columns.ts # The printer columns hidden in the host's views (customResourceColumns)
   renderer/pages/                # One list page per kind, and NotInstalled for a kind the cluster does not serve
   renderer/details/              # One details panel per kind
   renderer/menus/                # One file per menu item; ResourceEditYamlMenuItem is the Edit YAML of every kind
   renderer/components/           # Icons, ValidityBar, CertHealthSummary, the Certificate wizard, CertificateSecret
                                  # (the Secret's certificates through the host's SecretCertificates),
                                  # CertificateIngresses, IssuanceChain, read-failure (the text of a failed read),
-                                 # YamlEditorDialog with its page-level host, ResourceLink
+                                 # YamlEditorDialog with its page-level host, ResourceLink with its self links
   renderer/hooks/                # useAccessReview, whether the user may do what a menu item or a button does
   renderer/stores/               # yamlEditorStore, the state of the shared Edit YAML dialog
   common/api/                    # Model, spec and status types of each kind, and the raw-data accessors with tests
 test/freelens-extensions.ts      # Runtime stub of @freelensapp/extensions for Vitest
 test/kube-object-store.ts        # Store of the tests, whose loads fail as those of the host do
 test/request-errors.ts           # What a failed request rejects with, one value per shape
+test/printer-columns.json        # The printer columns of the CRDs of two cert-manager releases, made by a command
 environment-tests/               # Probes for the per-environment programs
 build/                           # Vite plugins: host modules, standard decorators, CSS module declarations
 integration/__tests__/           # Integration tests, run against Freelens dev over CDP, and their shared module
@@ -148,8 +150,8 @@ examples/cert-manager/           # Objects that show the views on a cluster with
 docs/                            # The commands of cert-manager, and a guide to the extension API
 ```
 
-Build output goes to `dist/`: `main.js` and `renderer.js`, with source maps.
-A CSS module that the renderer imports adds `renderer.css`; there is none now
+Build output goes to `dist/`: `main.js` and `renderer.js`, with source maps,
+and `renderer.css`, the styles of the CSS modules that the renderer imports
 ("CSS"). `main` and `renderer` in `package.json` point at the two entries.
 
 ## CRD KubeObject Pattern
@@ -237,6 +239,38 @@ palette. The host rejects an entry it cannot read (no `kind`, no `crd` or
 `apiBase`, a core-group resource) with an error in the log, and the resource
 stays in the tree (contract C6 of `api.md`).
 
+`customResourceColumns` hides the printer columns (`additionalPrinterColumns`)
+that a details panel of the extension shows already. The host shows every
+printer column of a custom resource but `Age` in its details, next to the
+extension's panels, as a raw value, so what a panel shows would be there twice.
+Hiding also takes the column out of the host's own list of the kind. The
+registrations are in `src/renderer/custom-resource-columns.ts`, built with
+`Renderer.K8sApi.columnsFor`, which takes `kind` and `apiVersions` from the
+model class, and `src/renderer/index.tsx` assigns them to the field. A column
+that no panel shows is not named and stays as the host shows it: `Approved`,
+`Denied`, `Ready` and `Requester` of CertificateRequest, and `Ready` of Issuer
+and ClusterIssuer. A column is hidden in the change that makes the panel show
+its value, and shown again when the panel stops showing it.
+
+The host ignores a name that the CRD does not have, without a word, so one
+registration fits several releases, and a typo leaves the column in place.
+`custom-resource-columns.test.ts` compares the names with the columns of the
+CRDs of cert-manager v1.21.3 and v1.22.0, in `test/printer-columns.json`, so
+that it needs no network: a name must be in at least one of the two
+(`Expiration` of Certificate is only in v1.22.0), and a column that is neither
+hidden nor known to stay fails it too. This makes the file from the CRDs; for
+another release, change the versions, here and in the text above:
+
+```bash
+for version in v1.21.3 v1.22.0; do
+  curl -fsSL "https://github.com/cert-manager/cert-manager/releases/download/$version/cert-manager.crds.yaml" |
+    version="$version" yq -o=json -I=0 'select(.kind == "CustomResourceDefinition") | .spec as $spec |
+      $spec.versions[] | select(.served) |
+      {strenv(version): {$spec.names.kind + " " + $spec.group + "/" + .name: [.additionalPrinterColumns[].name]}}'
+done | yq eval-all -p=json -o=json '. as $item ireduce ({}; . * $item)' >test/printer-columns.json
+pnpm biome:fix test/printer-columns.json
+```
+
 ### Types
 
 The spec and status interfaces next to each model follow the API of
@@ -259,25 +293,29 @@ tests apply the CRDs of cert-manager v1.21.3 by default
    Cert Manager group (`parentId: "cert-manager"`), with its entry in
    `list-pages.test.tsx`.
 4. **The details panel** in `src/renderer/details/`, registered in
-   `kubeObjectDetailItems` with `Renderer.K8sApi.detailsFor`, with only what
-   the host does not show already.
+   `kubeObjectDetailItems` with `Renderer.K8sApi.detailsFor`. It leaves out the
+   metadata, the conditions and the events, which the host shows.
 5. **Menu items** in `src/renderer/menus/`, registered in `kubeObjectMenuItems`
    with `Renderer.K8sApi.menuItemFor`, only for what the resource supports. An
    action that changes the cluster asks first, with
    `Renderer.Component.ConfirmDialog.open`.
 6. **`customResources`**: the model class of every kind that has a page.
-7. **Tests** next to the model; a member of the host that a test reaches goes
+7. **`customResourceColumns`**: the printer columns whose value the panel shows,
+   hidden in `src/renderer/custom-resource-columns.ts`. The columns of the kind
+   go into `test/printer-columns.json`, made with the command above, and those
+   that stay with the host into the test.
+8. **Tests** next to the model; a member of the host that a test reaches goes
    into the stub, as small as the test needs.
-8. **An example** in `examples/cert-manager/`, with its row in `README.md`, and
+9. **An example** in `examples/cert-manager/`, with its row in `README.md`, and
    the kind in the "Supported APIs" table.
-9. **The integration tests**: the kind's entry in `kindViews` of
-   `integration/__tests__/cert-manager.tests.ts`, its CRD in `crdNames` of
-   `extension-helpers.ts`, and a test object named `test` in
-   `integration/fixtures/` ("Workflows").
+10. **The integration tests**: the kind's entry in `kindViews` of
+    `integration/__tests__/cert-manager.tests.ts`, its CRD in `crdNames` of
+    `extension-helpers.ts`, and a test object named `test` in
+    `integration/fixtures/` ("Workflows").
 
 Then check the result in Freelens with the checkout installed from its
 directory ("Checking the Extension in Freelens Dev"): the page lists the test
-object, the details show every field, the menu items work, and the resource is
+object, the details show every field once, the menu items work, and the resource is
 gone from the Custom Resources tree.
 
 ## Renderer Components
@@ -357,9 +395,14 @@ gone from the Custom Resources tree.
   - `explainIssuance` takes the text for every kind that could not be read. A cause
     that rests on the absence of such an object is `unknown`, and the explanation
     names the kind and the reason.
-- **Links** between objects are `ResourceLink` buttons, which open the details of
-  a self link with `Renderer.Navigation.showDetails`. The lists of owned objects
-  read the store of the other kind and show what it has loaded.
+- **Links** between objects are `ResourceLink` buttons, in
+  `src/renderer/components/resource-link.tsx` with the builders of the self links:
+  the objects of the issuance chain, the step its explanation names, and "Secret
+  Name" of a Certificate. A link opens the details with
+  `Renderer.Navigation.showDetails(selfLink, false)`, where `false` keeps the
+  object it was opened from highlighted in the list, and the back icon of the
+  drawer leads back to it. A link does not depend on whether the object exists or
+  can be read: the host says in the drawer why it cannot show one.
 - **The height of a page**: the main area of the host has `overflow-y: hidden` and
   the list takes its whole height, so anything above the list pushes its bottom
   and its add button out of reach. The Certificates page lays out its summary and
@@ -369,8 +412,16 @@ gone from the Custom Resources tree.
   not follow the filter, so a row that appeared above the list while the menu is
   open would leave it on top of the filter. It counts `contextItems`, what the list
   shows: `items` keeps the objects of the namespaces selected before.
-- **Styles**: the components of the extension use inline `style` props. None has
-  a CSS module now; one that gets a stylesheet uses a CSS module ("CSS").
+- **The health summary**: each tile is a `Renderer.Component.Card` with an
+  `onClick`, a button on the panel that the host draws its own cards on, so it
+  follows every theme. `Card` takes `onClick`, `className`, `aria-label`,
+  `data-testid` and children, and no `style` or `aria-pressed`: a class shows the
+  active tile with its border. The text of a tile is its name for a screen reader,
+  so it has no `aria-label`.
+- **Styles**: `CertHealthSummary` has a CSS module, and so does a component that
+  gets a stylesheet ("CSS"); the other components use inline `style` props. A value
+  that a component computes, such as the `visibility` of the summary's row, is an
+  inline `style` in either.
 - **Icons** are components in `src/renderer/components/icons.tsx` that return an
   inline 16x16 SVG with its own colors. They are rendered directly, and not
   through the `svg` prop of `Renderer.Component.Icon`, which fills every shape
@@ -406,10 +457,14 @@ mechanism; this is the list to check a change against.
   `Renderer`, which is `undefined` in main, so importing one there throws when
   Freelens evaluates `dist/main.js`. `pnpm build` and `pnpm type:check` pass
   ("CRD KubeObject Pattern").
-- **One CSS asset at most, `dist/renderer.css`.** The build emits none while no
-  component imports a stylesheet. Any other name, or a second asset, leaves the
-  extension unstyled. Nothing checks it; look at `dist/` after a change to the
-  CSS setup ("CSS").
+- **One CSS asset, `dist/renderer.css`.** Any other name, or a second asset,
+  leaves the extension unstyled. Nothing checks it; look at `dist/` after a
+  change to the CSS setup ("CSS").
+- **A rule that restyles a component of the host selects the host's class too.**
+  `.tile` alone has the specificity of the host's `.Card`, so the stylesheet that
+  the page loads last wins. `.tile:global(.Card)` wins in any order. A unit test
+  applies no styles, so only Freelens shows it, and an integration test checks
+  the tiles of the summary ("CSS").
 - **One tsconfig per environment.** Each program has only its runtime's `lib`
   and `types`, and no declaration may load Node into the renderer or the DOM
   into main; otherwise a wrong API type-checks and is `undefined` at runtime.
@@ -417,6 +472,11 @@ mechanism; this is the list to check a change against.
 - **No method or getter of a model on an object from the host.** The objects
   from the host do not have them: a method throws when it is called, and a getter
   reads `undefined`. Nothing checks it ("CRD KubeObject Pattern").
+- **A printer column is hidden only while a panel shows its value.** The host
+  ignores a name in `customResourceColumns` that the CRD does not have, and a
+  hidden column that no panel shows is nowhere in the details. A test fails on a
+  name that no CRD has, but nothing checks that the panel shows the value, nor
+  that `src/renderer/index.tsx` assigns the field ("CRD KubeObject Pattern").
 - **A component that chooses what to render through `getStore()` is an
   `observer`.** The host registers a CRD's APIs after the cluster frame has
   loaded the CRDs, and `getStore()` reads its observable registry. A component
@@ -567,22 +627,28 @@ class is defined, and the production build leaves the field unobservable.
 The host links the stylesheet named after the renderer entry, `renderer.css`
 next to `renderer.js`. Library mode extracts the CSS of the whole bundle into
 that one file (`build.lib.cssFileName`). A build that emits more than one CSS
-asset, or a differently named one, leaves the extension unstyled. The components
-of the extension style themselves with inline `style` props, and none imports a
-stylesheet, so the build emits no `renderer.css` now, and the host links none
-and logs no error (contract C10 of `api.md`). The setup stays for the next one:
-`sass-embedded`, `cssFileName` and the declarations plugin. A component that
-gets a stylesheet imports its CSS module for the class names only and renders no
-`<style>` tag; the rules reach the page through `renderer.css`. CSS modules use
-`camelCaseOnly` class names.
+asset, or a differently named one, leaves the extension unstyled. A component
+that has a stylesheet imports its CSS module for the class names only and
+renders no `<style>` tag; the rules reach the page through `renderer.css`. CSS
+modules use `camelCaseOnly` class names. The one CSS module now is
+`src/renderer/components/cert-health-summary.module.scss`. Without any, the
+build emits no `renderer.css`, and the host links none and logs no error
+(contract C10 of `api.md`).
+
+The classes of the host's components, such as `.Card`, are public, and a rule of
+the extension may restyle one it renders. Such a rule selects the class of the
+extension and that of the host together, `.tile:global(.Card)`: with its own
+class alone it has the specificity of the host's rule, and the order of the two
+stylesheets in the page decides. It changes the layout and leaves the
+background, the hover and the focus to the host. Vitest applies no stylesheet,
+so a test checks the classes, which it imports from the CSS module.
 
 ### CSS module declarations
 
 `build/vite-plugin-css-module-declarations.mjs` writes `x.module.d.scss.ts`
 next to every `x.module.scss` the renderer build imports, in `vite build` and
-in watch mode. The declaration is committed with its stylesheet. The extension
-has no CSS module now, so the plugin writes nothing. A CSS module may be an
-SCSS module, `x.module.scss`, or a plain one, `x.module.css`, which gets
+in watch mode. The declaration is committed with its stylesheet. A CSS module may
+be an SCSS module, `x.module.scss`, or a plain one, `x.module.css`, which gets
 `x.module.d.css.ts`; an extension may have both. `knip.jsonc`, `clean:dts` and
 the type check cover either kind. The plugin knows Less and Stylus modules
 too, but this repository has no preprocessor for them. It takes the class names
@@ -901,10 +967,15 @@ either process:
   fixtures in the `.SecretCertificates` section of the host, on rows of their
   own, looked up inside that section, since the Certificate details have rows of
   the same names; after a renewal written to the Secret, they follow the Serial
-  Number of the new certificate, drawer open and reopened. The Certificates page
-  keeps its list and add button in view under the summary. It then clicks Force
-  Renew, Approve and Deny, accepts their confirmation, and checks the condition
-  each one writes to the status of the object. Each view is an `it` that
+  Number of the new certificate, drawer open and reopened. The printer columns
+  that a panel shows are not among the items of the host, in its
+  `.CustomResourceDetails`, for the Certificate, and `Approved`, `Denied` and
+  `Requester` are for the CertificateRequest. A click on "Secret Name" of the
+  Certificate opens the details of the Secret. The tiles of the summary filter the
+  list, and have the styles of `renderer.css` over those of the host's card. The
+  Certificates page keeps its list and add button in view under the summary. It
+  then clicks Force Renew, Approve and Deny, accepts their confirmation, and
+  checks the condition each one writes to the status of the object. Each view is an `it` that
   navigates by itself, so that it does not depend on the state another left.
   They do not check every field, the Custom Resources tree, the wizard, Edit
   YAML or the delete items, and they keep an in-place installation of this

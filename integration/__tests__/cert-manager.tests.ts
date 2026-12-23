@@ -14,16 +14,19 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import {
   appReady,
   certManagerVersion,
+  certTileStyle,
   clickCertTile,
   clickMenuItem,
   confirmDialog,
   connectApp,
   detailsDrawer,
   detailsItemValue,
+  detailsObjectLink,
   disconnectKindCluster,
   drawerItemValue,
   expectDetailsApiVersion,
   expectToolbarIconOnly,
+  hostDetailsItemNames,
   installExtension,
   openDetails,
   openKindCluster,
@@ -38,6 +41,7 @@ import {
   setUpCluster,
   sortAscendingBy,
   tearDownCluster,
+  testNamespace,
   waitForCondition,
   waitForDetailsItem,
   waitForDetailsValue,
@@ -172,6 +176,26 @@ describe.skipIf(!(await appReady({ cluster: true })))(
       },
     );
 
+    // Both in one test: the host shows the columns of the CertificateRequest only
+    // when it has read the CRDs, so their names prove that those of the
+    // Certificate are hidden rather than not known yet.
+    it("hides the printer columns that the panels show, and leaves the others to the host", async () => {
+      const request = await openListPage(frame, "cert-manager-certificate-requests");
+
+      await openDetails(frame, request, "Is CA");
+      expect(await hostDetailsItemNames(frame)).toEqual(expect.arrayContaining(["Approved", "Denied", "Requester"]));
+
+      const certificate = await openListPage(frame, "cert-manager-certificates");
+
+      await openDetails(frame, certificate, "Secret Name");
+
+      const names = await hostDetailsItemNames(frame);
+
+      for (const hidden of ["Ready", "Secret", "Issuer", "Status"]) {
+        expect(names).not.toContain(hidden);
+      }
+    });
+
     it.each(kindViews)("shows the extension's menu items for the $kind test object", async ({ pageId, menuItems }) => {
       const row = await openListPage(frame, pageId);
       const menu = await openRowMenu(frame, row);
@@ -221,6 +245,19 @@ describe.skipIf(!(await appReady({ cluster: true })))(
       expect(await drawerItemValue(frame, certificate, "Serial Number").textContent()).toBe(fixtureSerialNumber);
       expect(await drawerItemValue(frame, certificate, "Not Before").textContent()).not.toBe("");
       expect(await drawerItemValue(frame, certificate, "Expires").textContent()).toMatch(/^in /);
+    });
+
+    it("opens the Secret from the details of the Certificate, which stays highlighted in the list", async () => {
+      const row = await openListPage(frame, "cert-manager-certificates");
+
+      await openDetails(frame, row, "Secret Name");
+      await detailsItemValue(frame, "Secret Name").getByRole("button", { name: "test-tls", exact: true }).click();
+
+      // "Type" is an item of the host's Secret details, and not of the Certificate's.
+      await waitForDetailsItem(frame, "Type");
+      expect(await detailsItemValue(frame, "Type").textContent()).toBe("Opaque");
+      expect(await detailsObjectLink(frame)).toBe(`/api/v1/namespaces/${testNamespace}/secrets/test-tls`);
+      expect(await row.getAttribute("class")).toMatch(/\bselected\b/);
     });
 
     it("keeps the list and its add button in view under the summary of the Certificates page", async () => {
@@ -351,6 +388,14 @@ describe.skipIf(!(await appReady({ cluster: true })))(
       // The Expired tile lists only the expired certificate; Total clears it.
       await clickCertTile(frame, "expired");
       await waitForRowNames(frame, ["test-expired"]);
+
+      // The stylesheet of the extension is loaded and wins over that of the host's card.
+      const active = await certTileStyle(frame, "expired");
+      const inactive = await certTileStyle(frame, "total");
+
+      expect(active.borderColor).not.toBe(inactive.borderColor);
+      expect(active.paddingTop).toBe("6px");
+
       await clickCertTile(frame, "total");
 
       // Search by a DNS name finds only the matching certificate (the box is debounced).

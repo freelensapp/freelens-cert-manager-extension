@@ -52,6 +52,23 @@ function KubeObjectListLayout({ store, renderTableContents }: KubeObjectListLayo
   );
 }
 
+interface CardProps {
+  onClick?: () => void;
+  "aria-label"?: string;
+  className?: string;
+  "data-testid"?: string;
+  children?: React.ReactNode;
+}
+
+/** Takes the props of the host's `Card` and no other, and is a button when it has an `onClick`, as there. */
+function Card({ onClick, "aria-label": ariaLabel, className, "data-testid": testId, children }: CardProps) {
+  const props = { className: `Card ${className ?? ""}`, "aria-label": ariaLabel, "data-testid": testId };
+
+  return onClick
+    ? React.createElement("button", { type: "button", ...props, onClick }, children)
+    : React.createElement("section", props, children);
+}
+
 interface DialogProps {
   isOpen: boolean;
   children?: React.ReactNode;
@@ -207,11 +224,21 @@ function getStatusCode(error: unknown): number | undefined {
   return undefined;
 }
 
+interface ColumnsForOptions {
+  columns: Record<string, unknown>;
+}
+
+/** The registration that `columnsFor` of the host builds for a model with a `crd`. */
+function columnsFor(model: { kind: string; crd: { apiVersions: string[] } }, { columns }: ColumnsForOptions) {
+  return { kind: model.kind, apiVersions: model.crd.apiVersions, columns };
+}
+
 /** Captures the body posted to SelfSubjectAccessReview; tests set its result. */
 export const kubeJsonApiPost = vi.fn();
 
 export const Renderer = {
   Component: {
+    Card,
     // Captures the parameters; a test renders their message.
     ConfirmDialog: { open: vi.fn() },
     Dialog,
@@ -236,6 +263,7 @@ export const Renderer = {
     LensExtensionKubeObject,
     KubeApi: class KubeApi {},
     KubeObjectStore: class KubeObjectStore {},
+    columnsFor,
     getStatusCode,
     // A test that reads the Ingresses replaces the getter with a store of its own.
     get ingressStore(): unknown {
