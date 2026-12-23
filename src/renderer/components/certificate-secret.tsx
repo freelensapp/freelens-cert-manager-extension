@@ -14,17 +14,23 @@
  * `secretsStore` (which the extension does not watch, and which a refused list
  * empties for every view). The read repeats when `status.revision` changes, so
  * a renewal updates the panel whether the drawer is open or closed.
+ *
+ * A Secret that does not exist, or not yet, renders nothing. One that could not
+ * be read renders the reason under the same title.
  */
 
 import { Renderer } from "@freelensapp/extensions";
 import { useEffect, useState } from "react";
+import { readFailureText } from "./read-failure";
 
 type SecretData = Partial<Record<string, string>>;
 
 interface SecretRead {
-  /** `<namespace>/<name>` of the Secret the data belongs to. */
+  /** `<namespace>/<name>` of the Secret the data, or the failure, belongs to. */
   key: string;
-  data: SecretData;
+  data?: SecretData;
+  /** Why the Secret could not be read. */
+  failure?: string;
 }
 
 interface Props {
@@ -53,10 +59,10 @@ export function CertificateSecret({ secretName, namespace, revision }: Props) {
     Renderer.K8sApi.secretsApi
       .get({ name: secretName, namespace })
       .then(
-        (secret) => (secret ? { key: readKey, data: secret.data ?? {} } : null),
-        // A refused read renders nothing, with no notification and no effect
-        // on any shared store.
-        () => null,
+        (secret): SecretRead | null => (secret ? { key: readKey, data: secret.data ?? {} } : null),
+        // A failed read has no notification and no effect on any shared store.
+        (error: unknown): SecretRead | null =>
+          Renderer.K8sApi.getStatusCode(error) === 404 ? null : { key: readKey, failure: readFailureText(error) },
       )
       .then((result) => {
         if (active) setRead(result);
@@ -66,11 +72,20 @@ export function CertificateSecret({ secretName, namespace, revision }: Props) {
     };
   }, [secretName, namespace, revision]);
 
-  // Until the Secret of this Certificate is read, nothing: the data of the
+  // Until the Secret of this Certificate is read, nothing: the result of the
   // previous read is shown only while it belongs to the same Secret, so a
   // renewal does not blank the section, and another Certificate never shows
-  // the certificates of the one before.
+  // the certificates, or the failure, of the one before.
   if (!key || !read || read.key !== key) return null;
 
-  return <Renderer.Component.SecretCertificates data={read.data} />;
+  if (read.data) return <Renderer.Component.SecretCertificates data={read.data} />;
+
+  return (
+    <>
+      <Renderer.Component.DrawerTitle>Certificates</Renderer.Component.DrawerTitle>
+      <Renderer.Component.DrawerItem name="Secret">
+        <span style={{ opacity: 0.7 }}>{read.failure}</span>
+      </Renderer.Component.DrawerItem>
+    </>
+  );
 }
