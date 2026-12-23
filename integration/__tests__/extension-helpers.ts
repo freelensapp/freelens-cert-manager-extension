@@ -1073,11 +1073,19 @@ export async function waitForRowOrder(frame: Frame, expected: string[]) {
 }
 
 /**
- * Sorts the list by the column with the given header title (one click, which
- * sorts ascending).
+ * Sorts the list ascending by the column with the given header title, whatever
+ * the order was before: Freelens keeps the order of a list in the profile, and
+ * a click on a column that is already sorted ascending would sort it descending.
  */
-export async function sortByColumn(frame: Frame, title: string) {
-  await frame.locator(".TableHead .TableCell").filter({ hasText: title }).first().click();
+export async function sortAscendingBy(frame: Frame, title: string) {
+  const header = frame.locator(".TableHead .TableCell").filter({ hasText: title }).first();
+  const ascending = header.locator(".sortIcon.enabled").filter({ hasText: "arrow_drop_up" });
+
+  if ((await ascending.count()) === 0) {
+    await header.click();
+  }
+
+  await ascending.waitFor(viewTimeout);
 }
 
 /**

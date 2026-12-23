@@ -36,7 +36,7 @@ import {
   secretCertificate,
   secretCertificatesSection,
   setUpCluster,
-  sortByColumn,
+  sortAscendingBy,
   tearDownCluster,
   waitForCondition,
   waitForDetailsItem,
@@ -345,7 +345,7 @@ describe.skipIf(!(await appReady({ cluster: true })))(
       // Validity ascending: expired, soonest to expire, latest, then no notAfter.
       // The Certificates of the other tests have no notAfter either, so only the
       // order of these four is checked.
-      await sortByColumn(frame, "Validity");
+      await sortAscendingBy(frame, "Validity");
       await waitForRowOrder(frame, ["test-expired", "test-expiring", "test", "test-ca"]);
 
       // The Expired tile lists only the expired certificate; Total clears it.
