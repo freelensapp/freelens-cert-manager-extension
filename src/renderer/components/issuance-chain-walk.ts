@@ -11,7 +11,8 @@
  * Pure, so the chain can be unit-tested without the host. It tells a missing
  * step (store readable, nothing found — a natural end, e.g. a non-ACME chain
  * with no Order) from an unreadable one (store failed, e.g. no permission),
- * which issue #13 builds on.
+ * which issue #13 builds on. An object that is in a store is shown whatever
+ * the store says of its last load, which may have failed for another namespace.
  */
 
 export type ChainKind = "Certificate" | "CertificateRequest" | "Order" | "Challenge";
@@ -35,15 +36,18 @@ export interface ChainNode {
 
 export interface KindSource {
   nodes: ChainNode[];
-  /** false when the store failed to load (e.g. a 403) or is otherwise unreadable. */
+  /** false when the last load of the store failed (e.g. a 403), so a missing object may exist. */
   readable: boolean;
+  /** Why it is not readable, as `readFailureText` puts it. */
+  failure?: string;
   /** false when the cluster does not serve this kind, so it is skipped entirely. */
   served: boolean;
 }
 
 export type ChainSources = Record<ChainKind, KindSource>;
 
-export type ChainStep = { kind: ChainKind; node: ChainNode; current: boolean } | { kind: ChainKind; unavailable: true };
+export type ChainStep =
+  { kind: ChainKind; node: ChainNode; current: boolean } | { kind: ChainKind; unavailable: true; failure?: string };
 
 function byId(nodes: ChainNode[]): Map<string, ChainNode> {
   return new Map(nodes.map((n) => [n.uid, n]));
@@ -115,19 +119,20 @@ export function buildIssuanceChain(currentUid: string, sources: ChainSources): C
     challenge: !!challenge || orderChallenges.length > 0,
   };
   const failed = (kind: ChainKind) => sources[kind].served && !sources[kind].readable;
+  const unavailable = (kind: ChainKind): ChainStep => ({ kind, unavailable: true, failure: sources[kind].failure });
   const steps: ChainStep[] = [];
   const found = (node: ChainNode): ChainStep => ({ kind: node.kind, node, current: node.uid === currentUid });
 
   if (certificate) steps.push(found(certificate));
   else if (failed("Certificate") && (have.request || have.order || have.challenge))
-    steps.push({ kind: "Certificate", unavailable: true });
+    steps.push(unavailable("Certificate"));
 
   if (request) steps.push(found(request));
   else if (failed("CertificateRequest") && (have.certificate || have.order || have.challenge))
-    steps.push({ kind: "CertificateRequest", unavailable: true });
+    steps.push(unavailable("CertificateRequest"));
 
   if (order) steps.push(found(order));
-  else if (failed("Order") && (have.request || have.challenge)) steps.push({ kind: "Order", unavailable: true });
+  else if (failed("Order") && (have.request || have.challenge)) steps.push(unavailable("Order"));
 
   if (orderChallenges.length > 0) {
     for (const ch of orderChallenges) steps.push(found(ch));
@@ -135,7 +140,7 @@ export function buildIssuanceChain(currentUid: string, sources: ChainSources): C
     // The current object is a Challenge whose Order could not be resolved.
     steps.push(found(challenge));
   } else if (failed("Challenge") && have.order) {
-    steps.push({ kind: "Challenge", unavailable: true });
+    steps.push(unavailable("Challenge"));
   }
 
   return steps;

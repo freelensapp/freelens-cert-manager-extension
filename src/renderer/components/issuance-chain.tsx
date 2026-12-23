@@ -7,11 +7,15 @@
  * message. It loads and watches the four stores itself — the panels never
  * opened a store before, so the old owned-object rows only filled in after the
  * matching list page had been visited, and then went stale.
+ *
+ * Whether a kind could be read comes from `loadErrors` of its store, read while
+ * the component renders, so it follows every load of the store, also one that a
+ * list page starts.
  */
 
 import { Renderer } from "@freelensapp/extensions";
 import { observer } from "mobx-react";
-import { useEffect, useState } from "react";
+import { useEffect } from "react";
 import { Certificate, CertificateRequest, Challenge, ClusterIssuer, Issuer, Order } from "../../common/api";
 import {
   acmeStateLabel,
@@ -43,10 +47,18 @@ import {
   type ChainNode,
   type ChainSources,
 } from "./issuance-chain-walk";
+import { loadFailureText } from "./read-failure";
 import { certReqSelfLink, certSelfLink, challengeSelfLink, orderSelfLink } from "./resource-link";
 
 type AnyObj = Renderer.K8sApi.KubeObject;
 type Store = Renderer.K8sApi.KubeObjectStore<AnyObj>;
+
+/**
+ * Passed to every load and watch, although the errors are read from
+ * `loadErrors`: without a callback a refused list resets the store, which the
+ * list pages share.
+ */
+const onLoadFailure = () => {};
 
 const REVISION_ANNOTATION = "cert-manager.io/certificate-revision";
 
@@ -279,6 +291,17 @@ function IssuanceExplanation({ explanation }: { explanation: Explanation }) {
   );
 }
 
+/**
+ * Loads a store for one namespace, then watches it until the controller aborts.
+ * `loadAll` never rejects: a failure is in `loadErrors`, and an aborted load
+ * resolves without one.
+ */
+function loadAndWatch(store: Store, ns: string, abort: AbortController): void {
+  void store.loadAll({ namespaces: [ns], reqInit: { signal: abort.signal }, onLoadFailure }).then(() => {
+    if (!abort.signal.aborted) store.subscribe({ abortController: abort, onLoadFailure });
+  });
+}
+
 export const IssuanceChain = observer(function IssuanceChain({ object, kind }: { object: AnyObj; kind: ChainKind }) {
   const ns = object.getNs() ?? "";
   const currentUid = object.getId();
@@ -294,39 +317,19 @@ export const IssuanceChain = observer(function IssuanceChain({ object, kind }: {
     }
   }
 
-  const [failed, setFailed] = useState<Partial<Record<ChainKind, boolean>>>({});
   const servedKey = CHAIN_KINDS.filter((k) => stores[k]).join(",");
 
   useEffect(() => {
     // The controller is created inside the effect, never in a ref: StrictMode's
     // first cleanup must abort only its own run, not the second's requests.
     const abort = new AbortController();
-    const disposers: Array<() => void> = [];
-    let active = true;
 
     for (const k of CHAIN_KINDS) {
       const store = stores[k];
-      if (!store) continue;
-      const onLoadFailure = () => {
-        // onLoadFailure keeps a 403 from emptying the shared store (and the open list page).
-        if (active) setFailed((f) => ({ ...f, [k]: true }));
-      };
-      store
-        .loadAll({ namespaces: [ns], reqInit: { signal: abort.signal }, onLoadFailure })
-        .then(() => {
-          if (active && !abort.signal.aborted)
-            disposers.push(store.subscribe({ abortController: abort, onLoadFailure }));
-        })
-        .catch(() => {
-          // An aborted loadAll is not a failure.
-        });
+      if (store) loadAndWatch(store, ns, abort);
     }
 
-    return () => {
-      active = false;
-      abort.abort();
-      for (const dispose of disposers) dispose();
-    };
+    return () => abort.abort();
     // Keyed on the namespace and which kinds are served; the stores are the
     // host's singletons, so a new drawer instance does not reload.
   }, [ns, servedKey]);
@@ -349,31 +352,13 @@ export const IssuanceChain = observer(function IssuanceChain({ object, kind }: {
       // not served
     }
   }
-  const [issuerFailed, setIssuerFailed] = useState(false);
-  const issuerKey = issuerRef ? `${issuerRef.kind}/${issuerRef.name}` : "";
+  const issuerKey = issuerStore && issuerRef ? `${issuerRef.kind}/${issuerRef.name}` : "";
 
   useEffect(() => {
-    const store = issuerStore;
-    if (!store) return;
+    if (!issuerStore) return;
     const abort = new AbortController();
-    let active = true;
-    let dispose: (() => void) | undefined;
-    const onLoadFailure = () => {
-      if (active) setIssuerFailed(true);
-    };
-    store
-      .loadAll({ namespaces: [ns], reqInit: { signal: abort.signal }, onLoadFailure })
-      .then(() => {
-        if (active && !abort.signal.aborted) dispose = store.subscribe({ abortController: abort, onLoadFailure });
-      })
-      .catch(() => {
-        // An aborted loadAll is not a failure.
-      });
-    return () => {
-      active = false;
-      abort.abort();
-      dispose?.();
-    };
+    loadAndWatch(issuerStore, ns, abort);
+    return () => abort.abort();
   }, [ns, issuerKey]);
 
   const sources = CHAIN_KINDS.reduce((acc, k) => {
@@ -381,7 +366,8 @@ export const IssuanceChain = observer(function IssuanceChain({ object, kind }: {
     const nodes = store ? store.getAllByNs(ns).map((obj) => toNode(k, obj)) : [];
     // Always include the current object, so the chain shows it before its store has loaded.
     if (k === kind && !nodes.some((n) => n.uid === currentUid)) nodes.push(toNode(k, object));
-    acc[k] = { nodes, readable: !!store && !failed[k], served: !!store };
+    const failure = store && loadFailureText(store);
+    acc[k] = { nodes, readable: !!store && !failure, failure, served: !!store };
     return acc;
   }, {} as ChainSources);
 
@@ -392,7 +378,7 @@ export const IssuanceChain = observer(function IssuanceChain({ object, kind }: {
   let explanation: Explanation | null = null;
   if (kind === "Certificate" && !isCertReady(object)) {
     let issuer: IssuanceInput["issuer"];
-    if (issuerStore && issuerRef && !issuerFailed) {
+    if (issuerStore && issuerRef) {
       const candidates = issuerRef.kind === "ClusterIssuer" ? issuerStore.items : issuerStore.getAllByNs(ns);
       const found = candidates.find((o) => o.getName() === issuerRef.name);
       if (found) {
@@ -428,7 +414,7 @@ export const IssuanceChain = observer(function IssuanceChain({ object, kind }: {
       {steps.map((step) =>
         "unavailable" in step ? (
           <Renderer.Component.DrawerItem key={`${step.kind}-unavailable`} name={KIND_LABEL[step.kind]}>
-            <span style={{ opacity: 0.7 }}>cannot read (no permission)</span>
+            <span style={{ opacity: 0.7 }}>{step.failure}</span>
           </Renderer.Component.DrawerItem>
         ) : (
           <Renderer.Component.DrawerItem key={step.node.uid} name={KIND_LABEL[step.kind]}>

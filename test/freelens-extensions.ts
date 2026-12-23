@@ -75,7 +75,12 @@ interface DrawerItemProps {
 }
 
 function DrawerItem({ name, children }: DrawerItemProps) {
-  return React.createElement("div", { className: "DrawerItem" }, name, children);
+  return React.createElement(
+    "div",
+    { className: "DrawerItem" },
+    React.createElement("span", { className: "name" }, name),
+    React.createElement("span", { className: "value" }, children),
+  );
 }
 
 interface MonacoEditorProps {
